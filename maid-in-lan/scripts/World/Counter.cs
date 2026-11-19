@@ -1,0 +1,65 @@
+using System.Linq;
+using Godot;
+using MaidInLAN.Core;
+using MaidInLAN.Game;
+
+namespace MaidInLAN.World;
+
+/// <summary>
+/// The food &amp; drink counter. Orders are prepared here automatically; finished orders appear
+/// on the counter top and an employee picks them up (oldest first).
+/// </summary>
+public partial class Counter : StaticBody2D, IInteractable
+{
+    private Bubble _bubble;
+    private Sprite2D[] _slots;
+
+    public Vector2 PromptPosition => GlobalPosition + new Vector2(56, -18);
+
+    public override void _Ready()
+    {
+        _bubble = GetNode<Bubble>("Bubble");
+        _slots = GetNode("ReadySlots").GetChildren().OfType<Sprite2D>().ToArray();
+    }
+
+    public override void _Process(double delta)
+    {
+        var state = GameManager.Instance?.Session?.State;
+        if (state == null) return;
+
+        // Show up to N ready orders as items standing on the counter.
+        var ready = state.Orders.Where(o => o.Status == OrderStatus.Ready).OrderBy(o => o.Id).ToList();
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            _slots[i].Visible = i < ready.Count;
+            if (i < ready.Count) _slots[i].Frame = (int)Icons.ForItem(ready[i].Item);
+        }
+
+        if (state.Orders.Any(o => o.Status == OrderStatus.Preparing)) _bubble.ShowIcon(IconId.Hourglass);
+        else _bubble.HideBubble();
+    }
+
+    public InteractionPrompt? GetPrompt(Player player)
+    {
+        var state = GameManager.Instance?.Session?.State;
+        if (state == null) return null;
+
+        var ready = state.Orders.Where(o => o.Status == OrderStatus.Ready).OrderBy(o => o.Id).FirstOrDefault();
+        var preparing = state.Orders.FirstOrDefault(o => o.Status == OrderStatus.Preparing);
+        bool handsFull = state.GetPlayer(player.PlayerId)?.CarriedOrderId != null;
+
+        if (ready != null)
+        {
+            if (handsFull) return new InteractionPrompt("Hands full", Enabled: false);
+            return new InteractionPrompt($"Pick up {Menu.NameOf(ready.Item)} for {StationName(state, ready)}");
+        }
+        if (preparing != null)
+            return new InteractionPrompt($"Preparing {Menu.NameOf(preparing.Item)}...", Enabled: false);
+        return null;
+    }
+
+    public void Interact(Player player) => GameManager.Instance.Session.PickUpOrder(player.PlayerId);
+
+    private static string StationName(CafeState state, OrderState order) =>
+        state.GetEquipment(order.StationId)?.DisplayName ?? order.StationId;
+}

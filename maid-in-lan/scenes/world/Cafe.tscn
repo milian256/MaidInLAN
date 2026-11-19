@@ -1,0 +1,186 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/World/CafeWorld.cs" id="1_script"]
+[ext_resource type="TileSet" path="res://art/tiles/floor_tileset.tres" id="2_floor"]
+[ext_resource type="TileSet" path="res://art/tiles/walls_tileset.tres" id="3_walls"]
+[ext_resource type="PackedScene" path="res://scenes/objects/ComputerStation.tscn" id="4_station"]
+[ext_resource type="PackedScene" path="res://scenes/objects/Counter.tscn" id="5_counter"]
+[ext_resource type="PackedScene" path="res://scenes/objects/NetworkRack.tscn" id="6_rack"]
+[ext_resource type="PackedScene" path="res://scenes/objects/Prop.tscn" id="7_prop"]
+[ext_resource type="PackedScene" path="res://scenes/actors/Player.tscn" id="8_player"]
+[ext_resource type="PackedScene" path="res://scenes/actors/Customer.tscn" id="9_customer"]
+[ext_resource type="Texture2D" path="res://art/objects/rack.png" id="10_racktex"]
+
+[sub_resource type="Gradient" id="light_gradient"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="light_texture"]
+gradient = SubResource("light_gradient")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[node name="Cafe" type="Node2D"]
+script = ExtResource("1_script")
+CustomerScene = ExtResource("9_customer")
+
+[node name="CanvasModulate" type="CanvasModulate" parent="."]
+color = Color(0.86, 0.82, 0.95, 1)
+
+[node name="Floor" type="TileMapLayer" parent="."]
+position = Vector2(-16, -8)
+tile_map_data = PackedByteArray("AAAAAAAAAAABAAAAAAAAAAEAAAABAAAAAAAAAAIAAAABAAAAAAAAAAMAAAABAAAAAAAAAAQAAAABAAAAAAAAAAUAAAABAAAAAAAAAAYAAAABAAAAAAAAAAcAAAABAAAAAAAAAAgAAAABAAAAAAAAAAkAAAABAAAAAAAAAAoAAAAGAAAAAAAAAAsAAAABAAAAAAAAAAwAAAABAAAAAAABAAAAAAAAAAAAAAABAAEAAAACAAAAAAABAAIAAAADAAAAAAABAAMAAAACAAAAAAABAAQAAAADAAAAAAABAAUAAAACAAAAAAABAAYAAAADAAAAAAABAAcAAAAAAAAAAAABAAgAAAAAAAAAAAABAAkAAAAAAAAAAAABAAoAAAAGAAAAAAABAAsAAAAAAAAAAAABAAwAAAAAAAAAAAACAAAAAAAAAAAAAAACAAEAAAADAAAAAAACAAIAAAACAAAAAAACAAMAAAADAAAAAAACAAQAAAACAAAAAAACAAUAAAADAAAAAAACAAYAAAACAAAAAAACAAcAAAAAAAAAAAACAAgAAAAAAAAAAAACAAkAAAAAAAAAAAACAAoAAAAAAAAAAAACAAsAAAAAAAAAAAACAAwAAAAAAAAAAAADAAAAAAABAAAAAAADAAEAAAACAAAAAAADAAIAAAADAAAAAAADAAMAAAACAAAAAAADAAQAAAADAAAAAAADAAUAAAACAAAAAAADAAYAAAADAAAAAAADAAcAAAABAAAAAAADAAgAAAABAAAAAAADAAkAAAABAAAAAAADAAoAAAABAAAAAAADAAsAAAABAAAAAAADAAwAAAABAAAAAAAEAAAAAAAAAAAAAAAEAAEAAAADAAAAAAAEAAIAAAACAAAAAAAEAAMAAAADAAAAAAAEAAQAAAACAAAAAAAEAAUAAAADAAAAAAAEAAYAAAACAAAAAAAEAAcAAAAAAAAAAAAEAAgAAAAAAAAAAAAEAAkAAAAAAAAAAAAEAAoAAAAAAAAAAAAEAAsAAAAAAAAAAAAEAAwAAAAAAAAAAAAFAAAAAAAAAAAAAAAFAAEAAAACAAAAAAAFAAIAAAADAAAAAAAFAAMAAAACAAAAAAAFAAQAAAADAAAAAAAFAAUAAAACAAAAAAAFAAYAAAADAAAAAAAFAAcAAAAAAAAAAAAFAAgAAAAAAAAAAAAFAAkAAAAAAAAAAAAFAAoAAAAAAAAAAAAFAAsAAAAAAAAAAAAFAAwAAAAAAAAAAAAGAAAAAAABAAAAAAAGAAEAAAADAAAAAAAGAAIAAAACAAAAAAAGAAMAAAADAAAAAAAGAAQAAAACAAAAAAAGAAUAAAADAAAAAAAGAAYAAAACAAAAAAAGAAcAAAABAAAAAAAGAAgAAAABAAAAAAAGAAkAAAABAAAAAAAGAAoAAAABAAAAAAAGAAsAAAABAAAAAAAGAAwAAAABAAAAAAAHAAAAAAAAAAAAAAAHAAEAAAACAAAAAAAHAAIAAAADAAAAAAAHAAMAAAACAAAAAAAHAAQAAAADAAAAAAAHAAUAAAACAAAAAAAHAAYAAAADAAAAAAAHAAcAAAAAAAAAAAAHAAgAAAAAAAAAAAAHAAkAAAAAAAAAAAAHAAoAAAAAAAAAAAAHAAsAAAAAAAAAAAAHAAwAAAAAAAAAAAAIAAAAAAAAAAAAAAAIAAEAAAADAAAAAAAIAAIAAAACAAAAAAAIAAMAAAADAAAAAAAIAAQAAAACAAAAAAAIAAUAAAADAAAAAAAIAAYAAAACAAAAAAAIAAcAAAAAAAAAAAAIAAgAAAAAAAAAAAAIAAkAAAAAAAAAAAAIAAoAAAAAAAAAAAAIAAsAAAAAAAAAAAAIAAwAAAAAAAAAAAAJAAAAAAABAAAAAAAJAAEAAAAEAAAAAAAJAAIAAAAEAAAAAAAJAAMAAAAEAAAAAAAJAAQAAAABAAAAAAAJAAUAAAABAAAAAAAJAAYAAAABAAAAAAAJAAcAAAABAAAAAAAJAAgAAAABAAAAAAAJAAkAAAABAAAAAAAJAAoAAAABAAAAAAAJAAsAAAABAAAAAAAJAAwAAAABAAAAAAAKAAAAAAAAAAAAAAAKAAEAAAAEAAAAAAAKAAIAAAAEAAAAAAAKAAMAAAAEAAAAAAAKAAQAAAAAAAAAAAAKAAUAAAAAAAAAAAAKAAYAAAAAAAAAAAAKAAcAAAAAAAAAAAAKAAgAAAAAAAAAAAAKAAkAAAAAAAAAAAAKAAoAAAAAAAAAAAAKAAsAAAAAAAAAAAAKAAwAAAAAAAAAAAALAAAAAAAAAAAAAAALAAEAAAAEAAAAAAALAAIAAAAEAAAAAAALAAMAAAAEAAAAAAALAAQAAAAAAAAAAAALAAUAAAAAAAAAAAALAAYAAAAAAAAAAAALAAcAAAAAAAAAAAALAAgAAAAAAAAAAAALAAkAAAAAAAAAAAALAAoAAAAAAAAAAAALAAsAAAAAAAAAAAALAAwAAAAAAAAAAAAMAAAAAAABAAAAAAAMAAEAAAAEAAAAAAAMAAIAAAAEAAAAAAAMAAMAAAAEAAAAAAAMAAQAAAABAAAAAAAMAAUAAAABAAAAAAAMAAYAAAABAAAAAAAMAAcAAAABAAAAAAAMAAgAAAABAAAAAAAMAAkAAAABAAAAAAAMAAoAAAABAAAAAAAMAAsAAAABAAAAAAAMAAwAAAABAAAAAAANAAAAAAAAAAAAAAANAAEAAAAEAAAAAAANAAIAAAAEAAAAAAANAAMAAAAEAAAAAAANAAQAAAAAAAAAAAANAAUAAAAAAAAAAAANAAYAAAAAAAAAAAANAAcAAAAAAAAAAAANAAgAAAAAAAAAAAANAAkAAAAAAAAAAAANAAoAAAAAAAAAAAANAAsAAAAAAAAAAAANAAwAAAAAAAAAAAAOAAAAAAAAAAAAAAAOAAEAAAAFAAAAAAAOAAIAAAAFAAAAAAAOAAMAAAAFAAAAAAAOAAQAAAAAAAAAAAAOAAUAAAAAAAAAAAAOAAYAAAAAAAAAAAAOAAcAAAAAAAAAAAAOAAgAAAAAAAAAAAAOAAkAAAAAAAAAAAAOAAoAAAAAAAAAAAAOAAsAAAAAAAAAAAAOAAwAAAAAAAAAAAAPAAAAAAABAAAAAAAPAAEAAAAFAAAAAAAPAAIAAAAFAAAAAAAPAAMAAAAFAAAAAAAPAAQAAAABAAAAAAAPAAUAAAABAAAAAAAPAAYAAAABAAAAAAAPAAcAAAABAAAAAAAPAAgAAAABAAAAAAAPAAkAAAABAAAAAAAPAAoAAAABAAAAAAAPAAsAAAABAAAAAAAPAAwAAAABAAAAAAA=")
+tile_set = ExtResource("2_floor")
+
+[node name="Walls" type="TileMapLayer" parent="."]
+position = Vector2(-16, -8)
+tile_map_data = PackedByteArray("AAAAAAAAAAAIAAAAAAAAAAEAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAMAAAABAAAAAAAAAAQAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAYAAAACAAAAAAAAAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAAAAAoAAAADAAAAAAAAAAsAAAAAAAAAAAAAAAwAAAACAAAAAAABAAAAAAAEAAAAAAACAAAAAAAFAAAAAAADAAAAAAAEAAAAAAAEAAAAAAAEAAAAAAAFAAAAAAAFAAAAAAAGAAAAAAAEAAAAAAAHAAAAAAAHAAAAAAAIAAAAAAAEAAAAAAAJAAAAAAAEAAAAAAAKAAAAAAAEAAAAAAALAAAAAAAGAAAAAAAMAAAAAAAEAAAAAAANAAAAAAAEAAAAAAAOAAAAAAAEAAAAAAAPAAAAAAAEAAAAAAA=")
+tile_set = ExtResource("3_walls")
+
+[node name="RoomBounds" type="StaticBody2D" parent="."]
+
+[node name="Outline" type="CollisionPolygon2D" parent="RoomBounds"]
+build_mode = 1
+polygon = PackedVector2Array(0, -8, 256, 120, 48, 224, -208, 96)
+
+[node name="Entities" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="PC1" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(-16, 24)
+StationId = "pc1"
+DisplayName = "PC 1"
+
+[node name="PC2" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(-32, 32)
+StationId = "pc2"
+DisplayName = "PC 2"
+
+[node name="PC3" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(-48, 40)
+StationId = "pc3"
+DisplayName = "PC 3"
+
+[node name="PC4" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(64, 64)
+StationId = "pc4"
+DisplayName = "PC 4"
+
+[node name="PC5" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(48, 72)
+StationId = "pc5"
+DisplayName = "PC 5"
+
+[node name="PC6" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(32, 80)
+StationId = "pc6"
+DisplayName = "PC 6"
+
+[node name="Counter" parent="Entities" instance=ExtResource("5_counter")]
+position = Vector2(128, 80)
+
+[node name="NetworkRack" parent="Entities" instance=ExtResource("6_rack")]
+position = Vector2(208, 120)
+
+[node name="ServerRack" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(224, 128)
+
+[node name="Sprite2D" parent="Entities/ServerRack"]
+texture = ExtResource("10_racktex")
+offset = Vector2(-16, -56)
+frame = 0
+
+[node name="ServerRack2" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(208, 136)
+
+[node name="Sprite2D" parent="Entities/ServerRack2"]
+texture = ExtResource("10_racktex")
+offset = Vector2(-16, -56)
+frame = 1
+
+[node name="PlantCounter" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(112, 72)
+
+[node name="Sprite2D" parent="Entities/PlantCounter"]
+frame = 3
+
+[node name="PlantGaming" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(-80, 56)
+
+[node name="Sprite2D" parent="Entities/PlantGaming"]
+frame = 3
+
+[node name="VendingMachine" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(-176, 104)
+
+[node name="Sprite2D" parent="Entities/VendingMachine"]
+frame = 4
+
+[node name="BeanbagPurple" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(-96, 128)
+
+[node name="Sprite2D" parent="Entities/BeanbagPurple"]
+frame = 0
+
+[node name="CoffeeTable" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(-80, 136)
+
+[node name="Sprite2D" parent="Entities/CoffeeTable"]
+frame = 2
+
+[node name="BeanbagOrange" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(-96, 144)
+
+[node name="Sprite2D" parent="Entities/BeanbagOrange"]
+frame = 1
+
+[node name="PlantLounge" parent="Entities" instance=ExtResource("7_prop")]
+position = Vector2(-80, 152)
+
+[node name="Sprite2D" parent="Entities/PlantLounge"]
+frame = 3
+
+[node name="Player" parent="Entities" instance=ExtResource("8_player")]
+position = Vector2(48, 120)
+
+[node name="Effects" type="Node2D" parent="."]
+z_index = 10
+
+[node name="Entrance" type="Marker2D" parent="."]
+position = Vector2(-156, 82)
+
+[node name="Lights" type="Node2D" parent="."]
+
+[node name="CounterLight" type="PointLight2D" parent="Lights"]
+position = Vector2(160, 80)
+color = Color(1, 0.7, 0.4, 1)
+energy = 0.7
+texture = SubResource("light_texture")
+texture_scale = 2.2
+
+[node name="GamingLight" type="PointLight2D" parent="Lights"]
+position = Vector2(0, 32)
+color = Color(0.4, 0.8, 1, 1)
+energy = 0.45
+texture = SubResource("light_texture")
+texture_scale = 2.6
+
+[node name="NetworkLight" type="PointLight2D" parent="Lights"]
+position = Vector2(208, 120)
+color = Color(0.3, 1, 0.8, 1)
+energy = 0.5
+texture = SubResource("light_texture")
+texture_scale = 1.4
+
+[node name="LoungeLight" type="PointLight2D" parent="Lights"]
+position = Vector2(-96, 112)
+color = Color(1, 0.55, 0.75, 1)
+energy = 0.45
+texture = SubResource("light_texture")
+texture_scale = 2.0
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(112, 100)
