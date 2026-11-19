@@ -7,7 +7,6 @@
   furniture; there is no pathfinding. The layout keeps the door column and aisles free.
 - **The player can be hidden behind tall objects** (monitors, racks) when standing right behind them.
   That's correct depth sorting, but an outline/silhouette shader would help.
-- In Pixelify Sans the digit **5 looks like an S** ("PC 5"); consider another pixel font.
 - **Distance is not validated in the rules**: the client only lets you interact when close, but
   `LocalCafeSession` itself trusts the command (the server should check).
 - **No sound or music** yet.

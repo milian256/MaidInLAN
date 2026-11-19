@@ -1,6 +1,6 @@
 [gd_resource type="Theme" format=3 uid="uid://brth02vxrdn7a"]
 
-[ext_resource type="FontFile" uid="uid://ius72syjblgl" path="res://fonts/PixelifySans.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://fonts/Jersey10-Regular.ttf" id="1_font"]
 
 [sub_resource type="StyleBoxFlat" id="btn_focus"]
 draw_center = false
@@ -99,7 +99,7 @@ corner_radius_bottom_left = 2
 
 [resource]
 default_font = ExtResource("1_font")
-default_font_size = 8
+default_font_size = 10
 Button/colors/font_color = Color(0.96, 0.93, 0.89, 1)
 Button/colors/font_focus_color = Color(1, 0.85, 0.6, 1)
 Button/colors/font_hover_color = Color(1, 0.85, 0.6, 1)
