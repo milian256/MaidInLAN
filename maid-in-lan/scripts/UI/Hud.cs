@@ -36,6 +36,8 @@ public partial class Hud : CanvasLayer
     private GridContainer _summaryStats;
     private readonly Dictionary<Skill, Button> _skillButtons = new();
     private StaffPanel _staffPanel;
+    private BuildPanel _buildPanel;
+    private Control _rightColumn;
 
     private readonly List<IconRow> _requestRows = new();
     private readonly List<IconRow> _goalRows = new();
@@ -96,12 +98,21 @@ public partial class Hud : CanvasLayer
             _summary.Visible = false;
             _staffPanel.Open();
         };
-        _staffPanel.Closed += () =>
+        _staffPanel.Closed += () => ReturnToSummary("%StaffButton");
+
+        // The build screen sits on the right (over the request/goal column) so the café stays visible.
+        _buildPanel = GetNode<BuildPanel>("%BuildPanel");
+        _rightColumn = GetNode<Control>("RightColumn");
+        GetNode<Button>("%BuildButton").Pressed += () =>
         {
-            var game = GameManager.Instance;
-            _summary.Visible = true;
-            RefreshSummary(game.Session.State, game.Session.State.GetPlayer(game.LocalPlayerId));
-            GetNode<Button>("%StaffButton").GrabFocus();
+            _summary.Visible = false;
+            _rightColumn.Visible = false;
+            _buildPanel.Open();
+        };
+        _buildPanel.Closed += () =>
+        {
+            _rightColumn.Visible = true;
+            ReturnToSummary("%BuildButton");
         };
         CreateSkillButtons();
 
@@ -312,8 +323,10 @@ public partial class Hud : CanvasLayer
         {
             _summaryGoals.Text = $"Goals: {report.GoalsCompleted}/{report.GoalsTotal} done" +
                                  (report.GoalMoney > 0 ? $"  (+${report.GoalMoney} bonus)" : "") +
-                                 (report.WagesPaid > 0 ? $"    Wages: -${report.WagesPaid}" : "") +
-                                 $"    Cash: ${state.Money}";
+                                 "\n" +
+                                 (report.WagesPaid > 0 ? $"Wages -${report.WagesPaid}    " : "") +
+                                 (report.DecorIncome > 0 ? $"Machines +${report.DecorIncome}    " : "") +
+                                 $"Cash ${state.Money}";
             var level = state.PrestigeLevel;
             var next = PrestigeRules.NextLevel(level);
             string sign = report.PrestigeGained >= 0 ? "+" : "";
@@ -327,6 +340,14 @@ public partial class Hud : CanvasLayer
             _summaryPrestige.Text = text;
         }
         RefreshSkills(me);
+    }
+
+    private void ReturnToSummary(string focusButton)
+    {
+        var game = GameManager.Instance;
+        _summary.Visible = true;
+        RefreshSummary(game.Session.State, game.Session.State.GetPlayer(game.LocalPlayerId));
+        GetNode<Button>(focusButton).GrabFocus();
     }
 
     private void AddStat(string name, string value)

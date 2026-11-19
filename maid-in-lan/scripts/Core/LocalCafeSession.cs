@@ -4,9 +4,6 @@ using System.Linq;
 
 namespace MaidInLAN.Core;
 
-/// <summary>A PC station that exists in the café layout.</summary>
-public record StationInfo(string Id, string DisplayName);
-
 /// <summary>
 /// LOCAL DEVELOPMENT SIMULATION - runs all café rules inside the game client.
 ///
@@ -31,8 +28,9 @@ public class LocalCafeSession : ICafeSession
     private int _nextCandidateId = 1;
     private readonly StaffAi _staffAi;
 
+    /// <param name="slots">The café's buildable places as designed in the level (PC spots, lounge spots...).</param>
     /// <param name="save">Progress to continue from, or null for a new game.</param>
-    public LocalCafeSession(IEnumerable<StationInfo> stations, ShiftRules rules = null, int? seed = null,
+    public LocalCafeSession(IEnumerable<SlotInfo> slots, ShiftRules rules = null, int? seed = null,
         SaveData save = null)
     {
         _rules = rules ?? new ShiftRules();
@@ -49,15 +47,37 @@ public class LocalCafeSession : ICafeSession
         }
         if (State.GetPlayer(1) == null)
             State.Players.Add(new PlayerState { Id = 1, Name = "Player 1" });
-        foreach (var station in stations)
-        {
-            State.Equipment.Add(new EquipmentState
-            {
-                Id = station.Id, DisplayName = station.DisplayName, Kind = EquipmentKind.Computer,
-            });
-        }
+        CreateSlots(slots, save?.Slots);
+        foreach (var slot in State.Slots.Where(s => s.Kind == SlotKind.PcStation && s.Level > 0))
+            AddComputer(slot);
         State.Equipment.Add(new EquipmentState { Id = NetworkId, DisplayName = "Router", Kind = EquipmentKind.Network });
     }
+
+    /// <summary>Slots come from the level; a save only changes their level / furniture.</summary>
+    private void CreateSlots(IEnumerable<SlotInfo> slots, List<SlotState> saved)
+    {
+        var all = slots.ToList();
+        if (all.All(s => s.Kind != SlotKind.Counter)) all.Add(new SlotInfo(BuildCatalog.CounterSlotId, "Counter", SlotKind.Counter));
+        if (all.All(s => s.Kind != SlotKind.Router)) all.Add(new SlotInfo(NetworkId, "Router", SlotKind.Router));
+
+        foreach (var info in all)
+        {
+            var fromSave = saved?.FirstOrDefault(s => s.Id == info.Id);
+            State.Slots.Add(new SlotState
+            {
+                Id = info.Id,
+                DisplayName = info.DisplayName,
+                Kind = info.Kind,
+                Level = fromSave?.Level ?? info.StartLevel,
+                Decor = fromSave?.Decor ?? info.StartDecor,
+            });
+        }
+    }
+
+    private void AddComputer(SlotState slot) =>
+        State.Equipment.Add(new EquipmentState { Id = slot.Id, DisplayName = slot.DisplayName, Kind = EquipmentKind.Computer });
+
+    private int SlotLevel(string id) => State.GetSlot(id)?.Level ?? 1;
 
     public ShiftRules Rules => _rules;
 
@@ -72,6 +92,7 @@ public class LocalCafeSession : ICafeSession
         Prestige = State.Prestige,
         Players = State.Players.ToList(),
         Staff = State.Staff.ToList(),
+        Slots = State.Slots.ToList(),
     };
 
     // ------------------------------------------------------------------ shift flow
@@ -162,6 +183,8 @@ public class LocalCafeSession : ICafeSession
 
         int wages = State.Staff.Sum(s => s.DailyWage);
         State.Money -= wages; // may go negative: hiring too many people costs!
+        int decorIncome = State.Slots.Where(s => s.Decor != DecorItem.None).Sum(s => BuildCatalog.Decor[s.Decor].DailyIncome);
+        State.Money += decorIncome; // arcade and vending machines earn a little by themselves
         State.Candidates = StaffRules.CreateCandidates(State.Day, _rng, _nextCandidateId,
             State.Staff.Select(s => s.Name).ToList());
         _nextCandidateId += StaffRules.CandidatesPerDay;
@@ -173,6 +196,7 @@ public class LocalCafeSession : ICafeSession
             GoalsTotal = State.Goals.Count,
             GoalMoney = State.Goals.Where(g => g.Status == GoalStatus.Completed).Sum(g => g.RewardMoney),
             WagesPaid = wages,
+            DecorIncome = decorIncome,
             PrestigeGained = State.Prestige - prestigeBefore,
             PrestigeLevelBefore = levelBefore.Level,
             PrestigeLevelAfter = levelAfter.Level,
@@ -233,7 +257,7 @@ public class LocalCafeSession : ICafeSession
             StationId = customer.StationId,
             Item = item,
             Status = OrderStatus.Preparing,
-            PrepTimeLeft = Menu.Items[item].PrepSeconds,
+            PrepTimeLeft = Menu.Items[item].PrepSeconds * BuildCatalog.CounterPrepFactor(SlotLevel(BuildCatalog.CounterSlotId)),
         });
         customer.Phase = CustomerPhase.WaitingForOrder;
         customer.Patience = customer.PatienceMax = PatienceFor(customer, _rules.DeliveryPatience);
@@ -374,6 +398,81 @@ public class LocalCafeSession : ICafeSession
         Raise(new CafeEvent(CafeEventType.StaffFired, $"{staff.Name} left the café."));
     }
 
+    // ------------------------------------------------------------------ building (between days)
+
+    public void BuyPc(string slotId)
+    {
+        var slot = State.GetSlot(slotId);
+        if (!CanBuild(slot, SlotKind.PcStation)) return;
+        if (slot.Level > 0)
+        {
+            Reject(1, "There is already a PC here.");
+            return;
+        }
+        int builtPcs = State.Slots.Count(s => s.Kind == SlotKind.PcStation && s.Level > 0);
+        if (!TryPay(BuildCatalog.NewPcCost(builtPcs))) return;
+
+        slot.Level = 1;
+        AddComputer(slot);
+        Raise(new CafeEvent(CafeEventType.Built, $"New PC installed: {slot.DisplayName}!", slot.Id));
+    }
+
+    public void UpgradeSlot(string slotId)
+    {
+        var slot = State.GetSlot(slotId);
+        if (!CanBuild(slot, null)) return;
+        if (slot.Kind == SlotKind.Decor || slot.Level < 1 || slot.Level >= BuildCatalog.MaxLevel)
+        {
+            Reject(1, "This can't be upgraded any further.");
+            return;
+        }
+        if (!TryPay(BuildCatalog.UpgradeCost(slot.Kind, slot.Level))) return;
+
+        slot.Level++;
+        Raise(new CafeEvent(CafeEventType.Built, $"{slot.DisplayName} upgraded to level {slot.Level}!", slot.Id));
+    }
+
+    public void BuyDecor(string slotId, DecorItem item)
+    {
+        var slot = State.GetSlot(slotId);
+        if (!CanBuild(slot, SlotKind.Decor)) return;
+        if (item == DecorItem.None || slot.Decor == item)
+        {
+            Reject(1, "That is already there.");
+            return;
+        }
+        if (!TryPay(BuildCatalog.Decor[item].Cost)) return;
+
+        slot.Decor = item; // replaces whatever stood there before (no refund)
+        Raise(new CafeEvent(CafeEventType.Built, $"{BuildCatalog.Decor[item].Name} placed in {slot.DisplayName}.", slot.Id));
+    }
+
+    private bool CanBuild(SlotState slot, SlotKind? requiredKind)
+    {
+        if (IsRunning())
+        {
+            Reject(1, "Building is only possible between days.");
+            return false;
+        }
+        if (slot == null || (requiredKind != null && slot.Kind != requiredKind))
+        {
+            Reject(1, "You can't build that here.");
+            return false;
+        }
+        return true;
+    }
+
+    private bool TryPay(int cost)
+    {
+        if (State.Money < cost)
+        {
+            Reject(1, $"Not enough money (${cost} needed).");
+            return false;
+        }
+        State.Money -= cost;
+        return true;
+    }
+
     private void GiveXp(int playerId, int amount)
     {
         var player = State.GetPlayer(playerId);
@@ -500,7 +599,8 @@ public class LocalCafeSession : ICafeSession
     private void TryBreakSomething()
     {
         var network = State.GetEquipment(NetworkId);
-        if (network != null && !network.IsBroken && _rng.NextDouble() < _rules.NetworkBreakChance)
+        float networkChance = _rules.NetworkBreakChance * BuildCatalog.RouterBreakFactor(SlotLevel(NetworkId));
+        if (network != null && !network.IsBroken && _rng.NextDouble() < networkChance)
         {
             Break(network);
             return;
@@ -512,7 +612,20 @@ public class LocalCafeSession : ICafeSession
             .Where(e => State.GetCustomerAtStation(e.Id)?.Phase == CustomerPhase.Playing)
             .ToList();
         if (candidates.Count == 0) return;
-        Break(candidates[_rng.Next(candidates.Count)]);
+
+        // Upgraded PCs break less often: pick randomly, weighted by each PC's break weight.
+        var weights = candidates.Select(e => BuildCatalog.PcBreakWeight(SlotLevel(e.Id))).ToList();
+        float roll = (float)_rng.NextDouble() * weights.Sum();
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            roll -= weights[i];
+            if (roll <= 0)
+            {
+                Break(candidates[i]);
+                return;
+            }
+        }
+        Break(candidates[^1]);
     }
 
     private void Break(EquipmentState eq)
@@ -533,11 +646,12 @@ public class LocalCafeSession : ICafeSession
     {
         c.Phase = CustomerPhase.Leaving;
         c.PhaseTimeLeft = _rules.WalkTime;
-        Earn(_rules.SessionFee);
+        int fee = _rules.SessionFee + BuildCatalog.PcSessionFeeBonus(SlotLevel(c.StationId)); // better PCs, higher fee
+        Earn(fee);
         AddSatisfaction(_rules.HappyLeaveBonus);
         State.Stats.HappyCustomers++;
         Raise(new CafeEvent(CafeEventType.CustomerLeftHappy, "A happy customer paid for their session.",
-            c.StationId, c.Id, Amount: _rules.SessionFee));
+            c.StationId, c.Id, Amount: fee));
     }
 
     private void LeaveAngry(CustomerState c, string reason)
@@ -589,7 +703,7 @@ public class LocalCafeSession : ICafeSession
     private bool IsRunning() => State.Phase == ShiftPhase.Running;
 
     private float PatienceFor(CustomerState c, float basePatience) =>
-        basePatience * (c.IsPro ? _rules.ProPatienceFactor : 1f);
+        basePatience * (c.IsPro ? _rules.ProPatienceFactor : 1f) * (1f + BuildCatalog.PatienceBonus(State.Comfort));
 
     private void Earn(int amount)
     {

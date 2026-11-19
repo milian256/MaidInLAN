@@ -202,7 +202,7 @@ public partial class SmokeTest : Node
 
             // --- save & load (in memory: the real save file is not touched)
             var json = SaveSerializer.ToJson(session.CreateSaveData());
-            var loaded = new LocalCafeSession(new[] { new StationInfo("pc1", "PC 1") }, null, 1, SaveSerializer.FromJson(json));
+            var loaded = new LocalCafeSession(new[] { new SlotInfo("pc1", "PC 1", SlotKind.PcStation) }, null, 1, SaveSerializer.FromJson(json));
             var loadedMe = loaded.State.GetPlayer(1);
             Check(loaded.State.Day == state.Day && loaded.State.Money == state.Money &&
                   loaded.State.Prestige == state.Prestige && loadedMe.Level == me.Level && loadedMe.StaminaPoints == 1,
@@ -256,6 +256,8 @@ public partial class SmokeTest : Node
             session.DebugEndShift();
             Check(expectedWages > 0 && state.LastDay.WagesPaid == expectedWages, $"wages are paid at closing time (${expectedWages})");
 
+            await TestBuilding(session, state);
+
             if (_soak) await SoakDayWithStaffOnly();
         }
         catch (Exception e)
@@ -287,6 +289,65 @@ public partial class SmokeTest : Node
         await PhysicsFrames(2);
         await Hold("move_right", 0.5f, sprint ? "sprint" : null);
         return _player.GlobalPosition.X - from.X;
+    }
+
+    /// <summary>Milestone 4: buying PCs, upgrades, furniture, saving it, and using a new PC the next day.</summary>
+    private async Task TestBuilding(LocalCafeSession session, CafeState state)
+    {
+        await Frames(3); // let the HUD notice that the day ended (a player can't be faster than that)
+        state.Money = 2000; // test money
+        int pcsBefore = state.Equipment.Count(e => e.Kind == EquipmentKind.Computer);
+        session.BuyPc("pc7");
+        Check(state.GetSlot("pc7").Level == 1 && state.Equipment.Count(e => e.Kind == EquipmentKind.Computer) == pcsBefore + 1,
+            "buying a PC adds a working station");
+        session.UpgradeSlot("pc1");
+        Check(state.GetSlot("pc1").Level == 2, "PC 1 upgraded to level 2");
+        session.UpgradeSlot(BuildCatalog.CounterSlotId);
+        Check(BuildCatalog.CounterPrepFactor(state.GetSlot(BuildCatalog.CounterSlotId).Level) < 1f,
+            "an upgraded counter prepares faster");
+        int comfortBefore = state.Comfort;
+        session.BuyDecor("lounge2", DecorItem.ArcadeCabinet);
+        Check(state.Comfort > comfortBefore, $"furniture raises comfort ({comfortBefore} -> {state.Comfort})");
+        state.Money = 0;
+        session.BuyPc("pc8");
+        Check(state.GetSlot("pc8").Level == 0, "building without enough money is refused");
+        state.Money = 2000;
+
+        // Build screen with slot markers in the café
+        _game.GetNode<Button>("Hud/Summary/Center/Panel/VBox/Buttons/BuildButton").EmitSignal(Button.SignalName.Pressed);
+        await Frames(3);
+        Check(_game.GetNode<Control>("Hud/BuildPanel").Visible && BuildSlotMarker.BuildMode &&
+              !_game.GetNode<Control>("Hud/Summary").Visible, "the Build screen opens in build mode (summary hidden)");
+        await Screenshot("10_build_mode");
+        _game.GetNode<Button>("Hud/BuildPanel/VBox/BuildBackButton").EmitSignal(Button.SignalName.Pressed);
+        await Frames(2);
+        Check(!BuildSlotMarker.BuildMode && _game.GetNode<Control>("Hud/Summary").Visible, "closing it returns to the summary");
+
+        // Buildings survive saving and loading
+        var slotInfos = state.Slots.Select(sl => new SlotInfo(sl.Id, sl.DisplayName, sl.Kind, 0)).ToList();
+        var loaded = new LocalCafeSession(slotInfos, null, 1, SaveSerializer.FromJson(SaveSerializer.ToJson(session.CreateSaveData())));
+        Check(loaded.State.GetSlot("pc7").Level == 1 && loaded.State.GetEquipment("pc7") != null &&
+              loaded.State.GetSlot("lounge2").Decor == DecorItem.ArcadeCabinet,
+            "saving keeps bought PCs and furniture");
+
+        // Next morning: the new PC is solid, on the walking grid, and gets customers served by staff
+        _game.StartNextShift();
+        await Frames(3);
+        var pc7 = _cafe.GetNode<ComputerStation>("Entities/PC7");
+        var deskCell = session.Layout.Grid.CellOf(new Point2(pc7.GlobalPosition.X, pc7.GlobalPosition.Y - 6));
+        Check(pc7.CollisionLayer == 1 && !session.Layout.Grid.IsWalkable(deskCell.X, deskCell.Y),
+            "the new PC is solid and blocks the walking grid");
+        _player.GlobalPosition = new Vector2(250, 140);
+        session.DebugSpawnCustomer("pc7");
+        var guest = state.GetCustomerAtStation("pc7");
+        await Seconds(_game.Rules.WalkTime + 0.3f);
+        session.DebugMakeCustomerOrder(guest.Id);
+        int served = state.Stats.OrdersServed;
+        await WaitUntil(() => state.Stats.OrdersServed > served, 20f);
+        Check(state.Stats.OrdersServed > served, "the staff serve a customer at the new PC");
+        await Screenshot("11_new_pc_in_use");
+        session.DebugEndShift();
+        await Frames(2);
     }
 
     /// <summary>A normal random day, but the player stands in the lounge: can the staff cope?</summary>

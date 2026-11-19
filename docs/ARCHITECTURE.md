@@ -67,6 +67,12 @@ referenced by both the Godot project and the ASP.NET Core server, so the rules e
   (floor tiles minus furniture footprints) plus named spots (door, counter, each PC's service point, idle
   spots), passed to the session as a `CafeLayout`. A* finds a path, then "string pulling" removes
   unnecessary waypoints so employees walk straight across open floor. Plain C#, so the server can reuse it.
+- **Building slots** (`Core/BuildCatalog.cs`, `World/DecorSlot.cs`, `UI/BuildPanel.cs`): the level defines
+  *where* things can be built (every `ComputerStation` with `BuiltAtStart` true/false and every
+  `DecorSlot`); `CafeState.Slots` stores *what* is built there (level, furniture) and is saved. Scene nodes
+  copy that state each frame (`ApplyBuildState`): empty PC spots are hidden and have no collision. Before
+  each day `GameManager.RefreshLayout()` rebuilds the AI's walking grid so new furniture is walked around.
+  All prices and effects live in `BuildCatalog` (one place to rebalance).
 - **Scene instancing**: `ComputerStation.tscn` is reused six times with different exported `StationId`
   / `DisplayName`. `Prop.tscn` is reused for all decoration (sprite frame and footprint differ).
   `Counter` and `NetworkRack` have a `ServicePoint` marker (where an employee stands).
@@ -120,5 +126,6 @@ Not implemented. This is the intended path:
 | AI employees (decisions, movement, work) | `StaffAi` inside `LocalCafeSession` | Server runs `StaffAi`; clients only draw `StaffState.Position` |
 | Hiring, firing, wages | `HireStaff` / `FireStaff` commands, wages at day end | Server |
 | Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Server loads the same `CafeLayout` (e.g. exported to JSON once) |
+| Buildings, upgrades, furniture (`CafeState.Slots`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` commands | Server (validates money) |
 | Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Server database; `SaveData` maps directly to a table/document per café |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available / admin endpoint |

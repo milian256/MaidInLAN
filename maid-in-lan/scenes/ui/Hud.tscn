@@ -1,7 +1,24 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_script"]
 [ext_resource type="Script" path="res://scripts/UI/StaffPanel.cs" id="2_staff"]
+[ext_resource type="Script" path="res://scripts/UI/BuildPanel.cs" id="3_build"]
+
+[sub_resource type="StyleBoxFlat" id="opaque_panel"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 4.0
+content_margin_bottom = 2.0
+bg_color = Color(0.11, 0.086, 0.18, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.43, 0.35, 0.6, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 
 [node name="Hud" type="CanvasLayer"]
@@ -356,6 +373,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Staff"
 
+[node name="BuildButton" type="Button" parent="Summary/Center/Panel/VBox/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Build"
+
 [node name="SummaryTitleButton" type="Button" parent="Summary/Center/Panel/VBox/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -488,6 +510,54 @@ layout_mode = 2
 text = "Roles"
 
 [node name="StaffBackButton" type="Button" parent="StaffPanel/Center/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Back"
+
+[node name="BuildPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -236.0
+offset_top = 27.0
+offset_right = -3.0
+offset_bottom = -4.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_styles/panel = SubResource("opaque_panel")
+script = ExtResource("3_build")
+
+[node name="VBox" type="VBoxContainer" parent="BuildPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Title" type="Label" parent="BuildPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
+theme_override_font_sizes/font_size = 12
+text = "Build & upgrade"
+
+[node name="BuildInfo" type="Label" parent="BuildPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cash"
+
+[node name="Scroll" type="ScrollContainer" parent="BuildPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BuildList" type="VBoxContainer" parent="BuildPanel/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BuildBackButton" type="Button" parent="BuildPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4

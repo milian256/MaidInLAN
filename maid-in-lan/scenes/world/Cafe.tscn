@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/World/CafeWorld.cs" id="1_script"]
 [ext_resource type="TileSet" path="res://art/tiles/floor_tileset.tres" id="2_floor"]
@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://scenes/actors/Customer.tscn" id="9_customer"]
 [ext_resource type="Texture2D" path="res://art/objects/rack.png" id="10_racktex"]
 [ext_resource type="PackedScene" path="res://scenes/actors/Staff.tscn" id="11_staff"]
+[ext_resource type="PackedScene" path="res://scenes/objects/DecorSlot.tscn" id="12_decorslot"]
 
 [sub_resource type="Gradient" id="light_gradient"]
 offsets = PackedFloat32Array(0, 1)
@@ -90,6 +91,7 @@ position = Vector2(296, 16)
 
 [node name="Sprite2D" parent="Entities/ServerRack"]
 texture = ExtResource("10_racktex")
+hframes = 5
 offset = Vector2(-8, -40)
 frame = 0
 
@@ -120,12 +122,6 @@ frame = 3
 [node name="Footprint" parent="Entities/PlantDoorRight"]
 polygon = PackedVector2Array(-5, -8, 5, -8, 5, 0, -5, 0)
 
-[node name="BeanbagPurple" parent="Entities" instance=ExtResource("7_prop")]
-position = Vector2(216, 128)
-
-[node name="Footprint" parent="Entities/BeanbagPurple"]
-polygon = PackedVector2Array(-8, -8, 8, -8, 8, 0, -8, 0)
-
 [node name="CoffeeTable" parent="Entities" instance=ExtResource("7_prop")]
 position = Vector2(248, 128)
 
@@ -135,32 +131,62 @@ frame = 2
 [node name="Footprint" parent="Entities/CoffeeTable"]
 polygon = PackedVector2Array(-10, -8, 10, -8, 10, 0, -10, 0)
 
-[node name="BeanbagOrange" parent="Entities" instance=ExtResource("7_prop")]
+[node name="PC7" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(128, 80)
+StationId = "pc7"
+DisplayName = "PC 7"
+BuiltAtStart = false
+
+[node name="PC8" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(32, 128)
+StationId = "pc8"
+DisplayName = "PC 8"
+BuiltAtStart = false
+
+[node name="PC9" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(64, 128)
+StationId = "pc9"
+DisplayName = "PC 9"
+BuiltAtStart = false
+
+[node name="PC10" parent="Entities" instance=ExtResource("4_station")]
+position = Vector2(96, 128)
+StationId = "pc10"
+DisplayName = "PC 10"
+BuiltAtStart = false
+
+[node name="Lounge1" parent="Entities" instance=ExtResource("12_decorslot")]
+position = Vector2(216, 128)
+SlotId = "lounge1"
+DisplayName = "Lounge 1"
+StartItem = 2
+
+[node name="Lounge2" parent="Entities" instance=ExtResource("12_decorslot")]
 position = Vector2(280, 128)
+SlotId = "lounge2"
+DisplayName = "Lounge 2"
 
-[node name="Sprite2D" parent="Entities/BeanbagOrange"]
-frame = 1
+[node name="Lounge3" parent="Entities" instance=ExtResource("12_decorslot")]
+position = Vector2(216, 160)
+SlotId = "lounge3"
+DisplayName = "Lounge 3"
 
-[node name="Footprint" parent="Entities/BeanbagOrange"]
-polygon = PackedVector2Array(-8, -8, 8, -8, 8, 0, -8, 0)
+[node name="Lounge4" parent="Entities" instance=ExtResource("12_decorslot")]
+position = Vector2(264, 160)
+SlotId = "lounge4"
+DisplayName = "Lounge 4"
 
-[node name="PlantLounge" parent="Entities" instance=ExtResource("7_prop")]
+[node name="Lounge5" parent="Entities" instance=ExtResource("12_decorslot")]
 position = Vector2(312, 160)
+SlotId = "lounge5"
+DisplayName = "Lounge 5"
+StartItem = 1
 
-[node name="Sprite2D" parent="Entities/PlantLounge"]
-frame = 3
-
-[node name="Footprint" parent="Entities/PlantLounge"]
-polygon = PackedVector2Array(-5, -8, 5, -8, 5, 0, -5, 0)
-
-[node name="PlantGaming" parent="Entities" instance=ExtResource("7_prop")]
+[node name="Corner" parent="Entities" instance=ExtResource("12_decorslot")]
 position = Vector2(8, 160)
-
-[node name="Sprite2D" parent="Entities/PlantGaming"]
-frame = 3
-
-[node name="Footprint" parent="Entities/PlantGaming"]
-polygon = PackedVector2Array(-5, -8, 5, -8, 5, 0, -5, 0)
+SlotId = "corner"
+DisplayName = "Corner"
+StartItem = 1
 
 [node name="Player" parent="Entities" instance=ExtResource("8_player")]
 position = Vector2(168, 104)

@@ -64,6 +64,13 @@ godot --headless --path . --fixed-fps 60 res://scenes/dev/SmokeTest.tscn -- --so
 repair PCs and reboot the router. Each has a walking speed, a work skill and a daily wage that is paid at
 closing time; cash can go negative if you hire too many.
 
+**Building** (end-of-day screen → *Build*; the café shows every slot, empty spots get a dashed outline):
+- **New PCs** for the 4 empty spots (PC 7–10). Each extra PC costs more than the last.
+- **Upgrades** (level 1–3): PCs break less and earn a higher session fee; the counter prepares orders
+  faster; the router crashes less.
+- **Lounge furniture**: plant, beanbag, arcade cabinet, vending machine. Furniture adds *comfort*
+  (+3% customer patience per point, max +30%); arcade and vending machines also earn money every day.
+
 **Debug keys** (only when run from the editor / debug builds): F1 spawn customer · F2 break a busy PC ·
 F3 crash router · F4 make a customer order now · F5 end the day. All café events are printed to the Output panel.
 

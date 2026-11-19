@@ -11,7 +11,7 @@ namespace MaidInLAN.Core;
 public class SaveData
 {
     /// <summary>Increase when the format changes, so old saves can be converted or rejected.</summary>
-    public int Version { get; set; } = 2; // 2: added Staff
+    public int Version { get; set; } = 3; // 2: added Staff, 3: added Slots
     public string SavedAtUtc { get; set; } = "";
     /// <summary>The last COMPLETED day.</summary>
     public int Day { get; set; }
@@ -19,6 +19,7 @@ public class SaveData
     public int Prestige { get; set; }
     public List<PlayerState> Players { get; set; } = new();
     public List<StaffState> Staff { get; set; } = new();
+    public List<SlotState> Slots { get; set; } = new();
 }
 
 /// <summary>Converts SaveData to and from JSON text (System.Text.Json, enums written as names).</summary>

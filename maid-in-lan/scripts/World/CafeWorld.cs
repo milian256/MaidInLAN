@@ -90,7 +90,7 @@ public partial class CafeWorld : Node2D
 
         // All furniture footprints in world coordinates.
         var footprints = new List<Vector2[]>();
-        foreach (var body in _entities.GetChildren().OfType<StaticBody2D>())
+        foreach (var body in _entities.GetChildren().OfType<StaticBody2D>().Where(b => b.CollisionLayer != 0)) // skip empty slots
         foreach (var shape in body.GetChildren().OfType<CollisionPolygon2D>())
             footprints.Add(shape.Polygon.Select(p => shape.GlobalTransform * p).ToArray());
 
@@ -114,6 +114,13 @@ public partial class CafeWorld : Node2D
         layout.IdlePoints[StaffRole.Server] = ToPoint(GetNode<Marker2D>("StaffIdle/Server").GlobalPosition);
         layout.IdlePoints[StaffRole.Technician] = ToPoint(GetNode<Marker2D>("StaffIdle/Technician").GlobalPosition);
         return layout;
+    }
+
+    /// <summary>Updates every PC spot and lounge spot to show what is built there right now.</summary>
+    public void ApplyBuildState(CafeState state)
+    {
+        foreach (var station in _entities.GetChildren().OfType<ComputerStation>()) station.ApplyBuildState(state);
+        foreach (var decor in _entities.GetChildren().OfType<DecorSlot>()) decor.ApplyBuildState(state);
     }
 
     /// <summary>A cell counts as blocked if its centre or any point near its corners lies in a footprint.</summary>

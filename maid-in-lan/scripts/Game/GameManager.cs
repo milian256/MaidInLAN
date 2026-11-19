@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using MaidInLAN.Core;
@@ -33,6 +34,8 @@ public partial class GameManager : Node
     public ICafeSession Session { get; private set; }
     public LocalCafeSession LocalSession => Session as LocalCafeSession;
 
+    private CafeWorld _cafe;
+
     /// <summary>Forwarded session events. Subscribe in _Ready - it exists before the session is created.</summary>
     public event Action<CafeEvent> CafeEventRaised;
 
@@ -45,18 +48,19 @@ public partial class GameManager : Node
 
     public override void _Ready()
     {
-        // Children's _Ready runs before ours, so every station has already joined the group.
-        var stations = GetTree().GetNodesInGroup(ComputerStation.Group)
-            .OfType<ComputerStation>()
-            .OrderBy(s => s.StationId)
-            .Select(s => new StationInfo(s.StationId, s.DisplayName))
-            .ToList();
+        // Children's _Ready runs before ours, so every station and slot has already joined its group.
+        // The level decides which places exist; the rules (and the save) decide what is built there.
+        var slots = new List<SlotInfo>();
+        foreach (var station in GetTree().GetNodesInGroup(ComputerStation.Group).OfType<ComputerStation>()
+                     .OrderBy(s => s.StationId.Length).ThenBy(s => s.StationId)) // pc2 before pc10
+            slots.Add(new SlotInfo(station.StationId, station.DisplayName, SlotKind.PcStation, station.BuiltAtStart ? 1 : 0));
+        foreach (var decor in GetTree().GetNodesInGroup(DecorSlot.Group).OfType<DecorSlot>())
+            slots.Add(new SlotInfo(decor.SlotId, decor.DisplayName, SlotKind.Decor, 1, decor.StartItem));
 
-        var local = new LocalCafeSession(stations, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
+        _cafe = GetNode<CafeWorld>("Cafe");
+        Session = new LocalCafeSession(slots, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
         SaveToLoad = null;
-        // The level tells the rules where everything is (needed by the AI employees).
-        local.Layout = GetNode<CafeWorld>("Cafe").BuildLayout();
-        Session = local;
+        RefreshLayout();
         Session.EventRaised += e =>
         {
             // Handy when debugging: every café event appears in Godot's Output panel.
@@ -71,8 +75,16 @@ public partial class GameManager : Node
 
     public void StartNextShift()
     {
-        SaveProgress(); // skill points may have been spent on the summary screen
+        SaveProgress(); // skill points, staff and buildings may have changed on the summary screens
+        RefreshLayout(); // new PCs and furniture change where people can walk
         Session.StartShift();
+    }
+
+    /// <summary>Makes the level match what is built, then tells the rules where everything is (for the AI).</summary>
+    private void RefreshLayout()
+    {
+        _cafe.ApplyBuildState(Session.State);
+        if (LocalSession != null) LocalSession.Layout = _cafe.BuildLayout();
     }
 
     /// <summary>Saves between days. A day that is still running is never saved (quitting mid-day loses it).</summary>

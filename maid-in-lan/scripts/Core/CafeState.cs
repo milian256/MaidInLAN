@@ -44,6 +44,8 @@ public class CafeState
     public List<StaffState> Staff { get; set; } = new();
     /// <summary>People applying for a job today (hire them between days).</summary>
     public List<StaffState> Candidates { get; set; } = new();
+    /// <summary>Buildable / upgradable places: PC spots, counter, router, lounge spots.</summary>
+    public List<SlotState> Slots { get; set; } = new();
     public List<EquipmentState> Equipment { get; set; } = new();
     public List<CustomerState> Customers { get; set; } = new();
     public List<OrderState> Orders { get; set; } = new();
@@ -55,6 +57,10 @@ public class CafeState
     public CustomerState GetCustomer(int id) => Customers.FirstOrDefault(c => c.Id == id);
     public OrderState GetOrder(int id) => Orders.FirstOrDefault(o => o.Id == id);
     public StaffState GetStaff(int id) => Staff.FirstOrDefault(s => s.Id == id);
+    public SlotState GetSlot(string id) => Slots.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>Total comfort of all furniture in the café.</summary>
+    public int Comfort => Slots.Where(s => s.Decor != DecorItem.None).Sum(s => BuildCatalog.Decor[s.Decor].Comfort);
     public CustomerState GetCustomerAtStation(string stationId) =>
         Customers.FirstOrDefault(c => c.StationId == stationId && c.Phase != CustomerPhase.Leaving);
     public OrderState GetOrderForCustomer(int customerId) => Orders.FirstOrDefault(o => o.CustomerId == customerId);
@@ -135,6 +141,7 @@ public class DayReport
     public int GoalsTotal { get; set; }
     public int GoalMoney { get; set; }
     public int WagesPaid { get; set; }
+    public int DecorIncome { get; set; }
     /// <summary>Total prestige change of the day, goal rewards included.</summary>
     public int PrestigeGained { get; set; }
     public int PrestigeLevelBefore { get; set; }

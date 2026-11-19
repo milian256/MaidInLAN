@@ -17,11 +17,12 @@ frame size and frame order and overwrite the PNG (then stop running the generato
 |---|---|---|---|
 | `tiles/floor.png` | 16×16 | wood A, wood B, carpet A, carpet B, checker, tech floor, door mat | – |
 | `tiles/walls.png` | 16×16 atlas | cols 0–7 × rows 0–2: back wall (plain, window ×2, poster, neon ×2, door ×2); cols 8–12 row 0: left side, right side, bottom, bottom-left corner, bottom-right corner | – |
-| `objects/station.png` | 32×40 | game A, game B, broken, off | bottom centre |
+| `objects/station.png` | 32×40 | columns: game A, game B, broken, off · rows: upgrade level 1, 2, 3 | bottom centre |
 | `objects/chair.png` | 16×20 | – (seen from behind) | bottom centre |
 | `objects/counter.png` | 16×32 | plain, coffee machine, soda, snacks | bottom centre |
 | `objects/rack.png` | 16×40 | rack A, rack B, router A, router B, router broken | bottom centre |
-| `objects/decor.png` | 32×40 | beanbag purple, beanbag orange, table, plant, vending machine | bottom centre |
+| `objects/decor.png` | 32×40 | beanbag purple, beanbag orange, table, plant, vending machine, arcade cabinet | bottom centre |
+| `ui/slot_marker.png` | 32×32 | dashed "+" outline for empty build slots | centre |
 | `characters/employee.png` | 16×24 | columns: front, back, side (looks right) · rows: player 1, player 2, hired server, hired technician | (8, 23) feet |
 | `characters/customers.png` | 16×24 | columns: front, back, side, sitting from behind · rows: 4 looks + "pro gamer" (row 4) | (8, 23) feet |
 | `ui/icons.png` | 16×16 | order defined in `scripts/World/Icons.cs` (`IconId`); every Sprite2D using it has `hframes = 18` | centre |

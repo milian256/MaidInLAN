@@ -46,4 +46,9 @@ public interface ICafeSession
     void HireStaff(int candidateId);
 
     void FireStaff(int staffId);
+
+    // Building (between days only). Each command checks the price and reports problems as ActionRejected.
+    void BuyPc(string slotId);
+    void UpgradeSlot(string slotId);
+    void BuyDecor(string slotId, DecorItem item);
 }

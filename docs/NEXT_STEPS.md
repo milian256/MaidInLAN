@@ -15,6 +15,10 @@
 - **Staff balancing is rough**: in the soak test two employees keep satisfaction near 100% on their own.
   Tune `StaffRules` (wages, work times) and `ShiftRules` (satisfaction gains) together.
 - Staff earn XP (they are actors) but nothing uses it yet - a natural hook for staff levels.
+- The Build panel covers the lounge on the right side of the café; the lounge slots are still listed and
+  can be bought, but you can't see their outlines while the panel is open.
+- Counter and router upgrades have no visual change yet (only PCs show their level).
+- Building prices and effects (`BuildCatalog`) are first guesses and need play-testing.
 - **Art is generated placeholder art** (consistent, but simple). Animations are code-driven (walk hop,
   blinking screens/LEDs); there are no sprite animations.
 - The window can be resized; at non-integer scales (not 3× / 4×) pixels become slightly uneven.

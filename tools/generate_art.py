@@ -282,8 +282,11 @@ def screen_pattern(kind, frame):
     return fn
 
 
-def draw_station(kind, frame):
+def draw_station(kind, frame, level=1):
+    """level 1 = basic, 2 = RGB setup (light strip, glowing keys), 3 = pro rig (gold accents, underglow)."""
     img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))
+    if level >= 3 and kind != "off":
+        rect(img, 4, 34, 27, 39, (170, 80, 255, 70))  # purple underglow on the floor
     # legs, then desk (top face + front panel)
     rect(img, 2, 33, 3, 39, PAL["desk_dark"]); rect(img, 28, 33, 29, 39, PAL["desk_dark"])
     box(img, 1, 30, 22, 8, 4, PAL["desk_top"], PAL["desk_side"])
@@ -300,12 +303,25 @@ def draw_station(kind, frame):
          else PAL["metal"])
     outline_rect(img, 7, 26, 20, 28, PAL["metal_dark"])
     rect(img, 23, 26, 24, 28, PAL["metal_light"])
+    if level >= 2:
+        # light strip along the desk edge, alternating cyan/pink
+        rect(img, 2, 31, 29, 31, lambda x, y: (PAL["neon_cyan"] if x % 4 < 2 else PAL["neon_pink"]) if kind != "off"
+             else PAL["desk_dark"])
+    if level >= 3:
+        rect(img, 4, 2, 22, 2, PAL["yellow"])     # gold monitor top
+        rect(img, 26, 12, 29, 12, PAL["yellow"])  # gold tower band
+        rect(img, 26, 18, 29, 18, PAL["yellow"])
     return img
 
 
 def make_station():
-    frames = [draw_station("ok", 0), draw_station("ok", 2), draw_station("broken", 0), draw_station("off", 0)]
-    save(sheet_of(frames, 32, 40), "objects/station.png")
+    # rows = upgrade level 1..3; columns = game A, game B, broken, off
+    sheet = Image.new("RGBA", (32 * 4, 40 * 3), (0, 0, 0, 0))
+    for level in (1, 2, 3):
+        frames = [draw_station("ok", 0, level), draw_station("ok", 2, level),
+                  draw_station("broken", 0, level), draw_station("off", 0, level)]
+        sheet.alpha_composite(sheet_of(frames, 32, 40), (0, 40 * (level - 1)))
+    save(sheet, "objects/station.png")
 
     # gaming chair seen from behind (the customer sits facing the monitor, away from us)
     chair = Image.new("RGBA", (16, 20), (0, 0, 0, 0))
@@ -411,7 +427,32 @@ def make_decor():
         return c("c45b8c")
     box(img, 5, 26, 0, 4, 36, c("d97aa6"), c("c45b8c"), front_fn=vend)
     frames.append(img)
+    img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))  # 5: arcade cabinet
+
+    def cabinet_front(x, y):
+        if 2 <= y <= 5 and 8 <= x <= 23:
+            return PAL["neon_pink"] if (x + y) % 3 else PAL["yellow"]       # marquee
+        if 8 <= y <= 19 and 9 <= x <= 22:
+            return screen_pattern("ok", 1)(x - 9, y - 6)                    # game screen
+        if 22 <= y <= 24 and 9 <= x <= 22:
+            return PAL["metal_dark"]                                         # control panel
+        if y == 23 and x in (12, 18):
+            return PAL["red"]                                                # buttons
+        return c("4a2b7a")
+    box(img, 6, 25, 0, 2, 38, c("6a4aa8"), c("4a2b7a"), front_fn=cabinet_front)
+    frames.append(img)
     save(sheet_of(frames, 32, 40), "objects/decor.png")
+
+    # dashed outline with a "+" = an empty building slot (shown in build mode)
+    marker = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    dash = (255, 215, 94, 200)
+    for i in range(32):
+        if (i // 3) % 2 == 0:
+            for (x, y) in [(i, 0), (i, 31), (0, i), (31, i)]:
+                marker.putpixel((x, y), dash)
+    rect(marker, 15, 10, 16, 21, dash)
+    rect(marker, 10, 15, 21, 16, dash)
+    save(marker, "ui/slot_marker.png")
 
 
 # ---------------------------------------------------------------- characters
