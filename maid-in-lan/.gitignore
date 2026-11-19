@@ -1,3 +1,8 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# IDE files
+.vs/
+.idea/
+*.user

@@ -1,0 +1,9 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <!-- .NET 8 is the oldest SDK Godot 4.7 supports; newer runtimes (9, 10) run it too. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>MaidInLAN</RootNamespace>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>
