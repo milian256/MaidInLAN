@@ -63,19 +63,18 @@ public partial class SmokeTest : Node
             Check(_player.GlobalPosition.X > start.X + 20, $"player moves right ({start} -> {_player.GlobalPosition})");
             await Hold("move_up", 0.4f);
 
-            // --- collision with the back wall: walk up-left into it for a while
-            _player.GlobalPosition = new Vector2(80, 60);
+            // --- collision with the walls: walk up-left into the corner for a while
+            _player.GlobalPosition = start;
             await Hold("move_up", 3f, "move_left");
             var bounds = _cafe.GetNode<CollisionPolygon2D>("RoomBounds/Outline").Polygon;
             Check(Geometry2D.IsPointInPolygon(_player.GlobalPosition, bounds),
                 $"player stays inside the room ({_player.GlobalPosition})");
 
-            // --- collision with furniture: walk from the aisle into PC row A (W+A) and make sure the
-            //     player never ends up inside a desk/chair footprint (sliding along the row is fine).
+            // --- collision with furniture: walk from the aisle straight into PC 1's chair and make sure
+            //     the player never ends up inside a desk/chair footprint.
             var pc1 = _cafe.GetNode<ComputerStation>("Entities/PC1");
             _player.GlobalPosition = pc1.ApproachPosition;
             Input.ActionPress("move_up");
-            Input.ActionPress("move_left");
             bool insideFurniture = false;
             for (int i = 0; i < 20; i++)
             {
@@ -83,7 +82,7 @@ public partial class SmokeTest : Node
                 insideFurniture |= IsInsideAnyFootprint(_player.GlobalPosition);
             }
             Input.ActionRelease("move_up");
-            Input.ActionRelease("move_left");
+            Check(_player.GlobalPosition.Y > pc1.SeatPosition.Y, "the chair blocks the player");
             Check(!insideFurniture, "player never walks into desks/chairs");
 
             // --- order: customer arrives at PC 1 and wants something
@@ -108,7 +107,7 @@ public partial class SmokeTest : Node
             await Seconds(Menu.Items[order.Item].PrepSeconds + 0.3f);
             Check(order.Status == OrderStatus.Ready, "order became ready");
             var counter = _cafe.GetNode<Counter>("Entities/Counter");
-            await GoTo(counter.GlobalPosition + new Vector2(16, 24)); // the floor cell in front of the counter
+            await GoTo(counter.ServicePosition);
             Check(_player.CurrentTarget == counter, "counter is the interaction target");
             await Screenshot("03_counter_ready");
             await Tap("interact");
@@ -138,7 +137,7 @@ public partial class SmokeTest : Node
             session.DebugBreak(LocalCafeSession.NetworkId);
             Check(state.IsNetworkDown, "network is down");
             var rack = _cafe.GetNode<NetworkRack>("Entities/NetworkRack");
-            await GoTo(rack.GlobalPosition + new Vector2(-16, 10));
+            await GoTo(rack.ServicePosition);
             Check(_player.CurrentTarget == rack, "router is the interaction target");
             await Screenshot("06_network_down");
             await Hold("interact", _game.Rules.NetworkRepairSeconds + 0.4f);

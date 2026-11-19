@@ -15,7 +15,7 @@ texture = ExtResource("2_shadow")
 texture = ExtResource("3_customers")
 centered = false
 offset = Vector2(-8, -23)
-hframes = 3
+hframes = 4
 vframes = 4
 
 [node name="Mood" type="Sprite2D" parent="."]

@@ -1,6 +1,6 @@
 # MaidInLAN
 
-A cozy, slightly chaotic **isometric LAN café management game** made with **Godot 4.7 (.NET) and C#**.
+A cozy, slightly chaotic **top-down (¾ view) LAN café management game** made with **Godot 4.7 (.NET) and C#**.
 You are an employee of a gaming café: take snack orders, carry them from the counter to the right
 gamer, and fix PCs and the router when they crash, all before customers run out of patience.
 
@@ -34,10 +34,10 @@ godot --headless --path . res://scenes/dev/SmokeTest.tscn   # automated play-thr
 
 | Key | Action |
 |---|---|
-| WASD / arrow keys / left stick | Walk (W+D, W+A … walk exactly along the floor tiles) |
+| WASD / arrow keys / left stick | Walk |
 | E / Space / gamepad A | Interact with what the prompt shows |
 | Hold E | Repair a PC (2 s) or reboot the router (3 s) |
-| Esc | Pause |
+| Esc | Pause (also shows the controls) |
 
 **The loop:**
 1. A customer shows a **!** bubble → walk to their chair and press **E** to take the order.

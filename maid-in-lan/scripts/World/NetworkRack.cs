@@ -15,7 +15,8 @@ public partial class NetworkRack : StaticBody2D, IInteractable
     private Bubble _bubble;
     private float _time;
 
-    public Vector2 PromptPosition => GlobalPosition + new Vector2(-20, -66);
+    /// <summary>Where an employee stands to reboot the router.</summary>
+    public Vector2 ServicePosition => GetNode<Marker2D>("ServicePoint").GlobalPosition;
 
     public override void _Ready()
     {

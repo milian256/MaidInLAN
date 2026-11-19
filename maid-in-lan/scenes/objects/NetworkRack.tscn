@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/world/Bubble.tscn" id="3_bubble"]
 
 [sub_resource type="CircleShape2D" id="interact_shape"]
-radius = 12.0
+radius = 10.0
 
 [node name="NetworkRack" type="StaticBody2D"]
 y_sort_enabled = true
@@ -14,15 +14,18 @@ script = ExtResource("1_script")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_rack")
 centered = false
-offset = Vector2(-16, -56)
+offset = Vector2(-8, -40)
 hframes = 5
 frame = 2
 
 [node name="Footprint" type="CollisionPolygon2D" parent="."]
-polygon = PackedVector2Array(0, -7, 13, 0, 0, 7, -13, 0)
+polygon = PackedVector2Array(-7, -10, 7, -10, 7, 0, -7, 0)
+
+[node name="ServicePoint" type="Marker2D" parent="."]
+position = Vector2(0, 12)
 
 [node name="InteractionArea" type="Area2D" parent="."]
-position = Vector2(-14, 8)
+position = Vector2(0, 12)
 collision_layer = 2
 collision_mask = 0
 monitoring = false
@@ -31,4 +34,4 @@ monitoring = false
 shape = SubResource("interact_shape")
 
 [node name="Bubble" parent="." instance=ExtResource("3_bubble")]
-position = Vector2(0, -68)
+position = Vector2(0, -52)

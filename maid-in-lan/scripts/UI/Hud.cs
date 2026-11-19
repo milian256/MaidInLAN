@@ -130,7 +130,7 @@ public partial class Hud : CanvasLayer
             var c = eq.Kind == EquipmentKind.Computer ? state.GetCustomerAtStation(eq.Id) : null;
             float? p = c != null && c.PatienceMax > 0 ? c.Patience / c.PatienceMax : null;
             entries.Add((eq.Kind == EquipmentKind.Network ? IconId.WifiBad : IconId.Wrench,
-                eq.Kind == EquipmentKind.Network ? "Router crashed" : $"{eq.DisplayName} broken", p));
+                eq.Kind == EquipmentKind.Network ? "Router down" : $"{eq.DisplayName} broken", p));
         }
 
         foreach (var c in state.Customers.OrderBy(c => c.Patience))
@@ -138,18 +138,18 @@ public partial class Hud : CanvasLayer
             string station = state.GetEquipment(c.StationId)?.DisplayName ?? c.StationId;
             float p = c.PatienceMax > 0 ? c.Patience / c.PatienceMax : 1f;
             if (c.Phase == CustomerPhase.WantsToOrder)
-                entries.Add((IconId.Exclaim, $"{station} wants to order", p));
+                entries.Add((IconId.Exclaim, $"{station} order!", p));
             else if (c.Phase == CustomerPhase.WaitingForOrder && c.WantedItem is MenuItem item)
             {
                 var order = state.GetOrderForCustomer(c.Id);
                 string status = order?.Status switch
                 {
-                    OrderStatus.Preparing => "preparing",
-                    OrderStatus.Ready => "READY",
-                    OrderStatus.Carried => "on the way",
+                    OrderStatus.Preparing => "...",
+                    OrderStatus.Ready => "ready",
+                    OrderStatus.Carried => "carried",
                     _ => "",
                 };
-                entries.Add((Icons.ForItem(item), $"{station} {Menu.NameOf(item)} - {status}", p));
+                entries.Add((Icons.ForItem(item), $"{station} {status}", p));
             }
         }
 
@@ -175,7 +175,7 @@ public partial class Hud : CanvasLayer
         if (order == null) return;
         _carryIcon.Texture = Icons.Get(Icons.ForItem(order.Item));
         string station = state.GetEquipment(order.StationId)?.DisplayName ?? order.StationId;
-        _carry.Text = $"Carrying {Menu.NameOf(order.Item)}  >  {station}";
+        _carry.Text = $"{Menu.NameOf(order.Item)} > {station}";
     }
 
     private void UpdateToast(float delta)
@@ -228,7 +228,7 @@ public partial class Hud : CanvasLayer
     private RequestRow CreateRequestRow()
     {
         var root = new HBoxContainer();
-        root.AddThemeConstantOverride("separation", 3);
+        root.AddThemeConstantOverride("separation", 2);
         var icon = new TextureRect
         {
             CustomMinimumSize = new Vector2(16, 16),
@@ -237,7 +237,7 @@ public partial class Hud : CanvasLayer
         var text = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
         var bar = new ProgressBar
         {
-            CustomMinimumSize = new Vector2(28, 5),
+            CustomMinimumSize = new Vector2(18, 4),
             MaxValue = 1,
             ShowPercentage = false,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,

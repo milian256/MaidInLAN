@@ -14,7 +14,8 @@ public partial class Counter : StaticBody2D, IInteractable
     private Bubble _bubble;
     private Sprite2D[] _slots;
 
-    public Vector2 PromptPosition => GlobalPosition + new Vector2(56, -18);
+    /// <summary>Where an employee stands to pick up orders.</summary>
+    public Vector2 ServicePosition => GetNode<Marker2D>("ServicePoint").GlobalPosition;
 
     public override void _Ready()
     {

@@ -13,15 +13,11 @@ public partial class Player : CharacterBody2D
     [Export] public int PlayerId { get; set; } = 1;
     [Export] public float Speed { get; set; } = 80f;
 
-    /// <summary>
-    /// Isometric floors are drawn squashed to half height, so moving 1 px "up" on screen covers as
-    /// much floor as moving 2 px sideways. 0.5 makes walking speed feel equal in every direction
-    /// and makes diagonal keys (W+D etc.) follow the floor tiles exactly.
-    /// </summary>
-    [Export(PropertyHint.Range, "0.3,1,0.05")] public float VerticalScale { get; set; } = 0.5f;
-
     /// <summary>Row in employee.png: 0 = teal uniform (player 1), 1 = pink uniform (player 2).</summary>
     [Export] public int Look { get; set; }
+
+    /// <summary>Global area the prompt must stay inside (set by CafeWorld to the room). Empty = no limit.</summary>
+    public Rect2 PromptLimits { get; set; }
 
     public IInteractable CurrentTarget { get; private set; }
     public bool IsHolding => _holdTarget != null;
@@ -38,7 +34,10 @@ public partial class Player : CharacterBody2D
     private float _holdTime;
     private float _holdDuration;
     private float _walkTime;
-    private bool _facingBack;
+    private CanvasItem _highlighted;
+
+    private static readonly Color HighlightColor = new(1.35f, 1.3f, 1.2f);
+    private Facing _facing = Facing.Down;
 
     public override void _Ready()
     {
@@ -60,7 +59,7 @@ public partial class Player : CharacterBody2D
         if (shiftRunning && !IsHolding)
             input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
 
-        Velocity = new Vector2(input.X, input.Y * VerticalScale) * Speed;
+        Velocity = input * Speed;
         MoveAndSlide();
 
         UpdateLooks(input, (float)delta, session);
@@ -133,17 +132,36 @@ public partial class Player : CharacterBody2D
         _holdTime = 0;
     }
 
+    private void UpdateHighlight()
+    {
+        var target = CurrentTarget as CanvasItem;
+        if (target == _highlighted) return;
+        if (IsInstanceValid(_highlighted)) _highlighted.Modulate = Colors.White;
+        _highlighted = target;
+        if (_highlighted != null) _highlighted.Modulate = HighlightColor;
+    }
+
     private void UpdatePrompt()
     {
+        UpdateHighlight();
         var prompt = CurrentTarget?.GetPrompt(this);
         _prompt.Visible = prompt != null;
         if (prompt is not InteractionPrompt p) return;
 
-        _prompt.GlobalPosition = CurrentTarget.PromptPosition.Round();
+        // The prompt floats above our own head (above the carried item, if any), so it is never
+        // hidden behind walls or UI. The target itself is highlighted, see UpdateHighlight.
+        _prompt.GlobalPosition = GlobalPosition + new Vector2(0, _carryIcon.Visible ? -40 : -27);
         _promptLabel.Text = p.Enabled ? (p.HoldSeconds > 0 ? $"Hold E: {p.Text}" : $"E: {p.Text}") : p.Text;
         // Shrink the panel to the text and centre it above the target.
         _promptPanel.ResetSize();
         _promptPanel.Position = new Vector2(-Mathf.Round(_promptPanel.Size.X / 2), -_promptPanel.Size.Y);
+        if (PromptLimits.HasArea())
+        {
+            // Slide the label sideways instead of letting it stick out of the room (e.g. under the HUD).
+            float left = _prompt.GlobalPosition.X + _promptPanel.Position.X;
+            float clamped = Mathf.Clamp(left, PromptLimits.Position.X, PromptLimits.End.X - _promptPanel.Size.X);
+            _promptPanel.Position += new Vector2(Mathf.Round(clamped - left), 0);
+        }
         _prompt.Modulate = p.Enabled ? Colors.White : new Color(1, 1, 1, 0.65f);
         _holdBar.Visible = IsHolding;
         if (IsHolding) _holdBar.Value = _holdTime / _holdDuration;
@@ -153,11 +171,12 @@ public partial class Player : CharacterBody2D
 
     private void UpdateLooks(Vector2 input, float delta, ICafeSession session)
     {
+        var state = session?.State;
         bool moving = Velocity.LengthSquared() > 1f;
         if (moving)
         {
-            if (Mathf.Abs(input.Y) > 0.1f) _facingBack = input.Y < 0;
-            if (Mathf.Abs(input.X) > 0.1f) _sprite.FlipH = input.X < 0;
+            _facing = FacingExtensions.FromDirection(input, _facing, out bool flip, _sprite.FlipH);
+            _sprite.FlipH = flip;
             _walkTime += delta;
         }
         else
@@ -165,11 +184,10 @@ public partial class Player : CharacterBody2D
             _walkTime = 0;
         }
 
-        _sprite.Frame = Look * 2 + (_facingBack ? 1 : 0);
+        _sprite.Frame = Look * _sprite.Hframes + (int)_facing;
         // Tiny hop while walking - cheap but readable "animation".
         _sprite.Position = new Vector2(0, -Mathf.Round(Mathf.Abs(Mathf.Sin(_walkTime * 14f)) * 1.5f));
 
-        var state = session?.State;
         var me = state?.GetPlayer(PlayerId);
         var order = me?.CarriedOrderId is int id ? state.GetOrder(id) : null;
         _carryIcon.Visible = order != null;

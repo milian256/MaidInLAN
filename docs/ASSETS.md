@@ -15,15 +15,15 @@ frame size and frame order and overwrite the PNG (then stop running the generato
 
 | File | Frame size | Frames (left → right) | Anchor (where it stands) |
 |---|---|---|---|
-| `tiles/floor.png` | 32×16 | wood A, wood B, carpet A, carpet B, checker, tech floor, door mat | – |
-| `tiles/walls.png` | 32×64 | L plain, L poster, L window, L door, R plain, R window, R neon, R poster, corner | bottom diamond |
-| `objects/station.png` | 32×48 | game A, game B, broken, off | (16, 40) |
-| `objects/chair.png` | 32×32 | – | (16, 24) |
-| `objects/counter.png` | 32×56 | plain, coffee machine, soda, snacks | (16, 48) |
-| `objects/rack.png` | 32×64 | rack A, rack B, router A, router B, router broken | (16, 56) |
-| `objects/decor.png` | 32×56 | beanbag purple, beanbag orange, table, plant, vending machine | (16, 48) |
-| `characters/employee.png` | 16×24 | columns: front, back · rows: player 1, player 2 | (8, 23) feet |
-| `characters/customers.png` | 16×24 | columns: front, back, sitting · rows: 4 looks | (8, 23) feet |
+| `tiles/floor.png` | 16×16 | wood A, wood B, carpet A, carpet B, checker, tech floor, door mat | – |
+| `tiles/walls.png` | 16×16 atlas | cols 0–7 × rows 0–2: back wall (plain, window ×2, poster, neon ×2, door ×2); cols 8–12 row 0: left side, right side, bottom, bottom-left corner, bottom-right corner | – |
+| `objects/station.png` | 32×40 | game A, game B, broken, off | bottom centre |
+| `objects/chair.png` | 16×20 | – (seen from behind) | bottom centre |
+| `objects/counter.png` | 16×32 | plain, coffee machine, soda, snacks | bottom centre |
+| `objects/rack.png` | 16×40 | rack A, rack B, router A, router B, router broken | bottom centre |
+| `objects/decor.png` | 32×40 | beanbag purple, beanbag orange, table, plant, vending machine | bottom centre |
+| `characters/employee.png` | 16×24 | columns: front, back, side (looks right) · rows: player 1, player 2 | (8, 23) feet |
+| `characters/customers.png` | 16×24 | columns: front, back, side, sitting from behind · rows: 4 looks | (8, 23) feet |
 | `ui/icons.png` | 16×16 | order defined in `scripts/World/Icons.cs` (`IconId`) | centre |
 
 If you use external art, add a row to the first table with the link and the licence (CC0 / CC-BY are the

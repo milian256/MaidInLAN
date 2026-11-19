@@ -35,25 +35,30 @@ referenced by both the Godot project and the ASP.NET Core server, so the rules e
 
 ## Scenes and Godot concepts used
 
-- **Isometric TileMapLayer** (`Cafe.tscn` → `Floor`, `Walls`): TileSets in `art/tiles/*.tres` use
-  *Isometric* shape, *Diamond Down* layout, 32×16 tiles. Walls are 32×64 tiles with a texture origin
-  offset so they stand on the back edges of the room. Paint new floor with the TileMap editor.
-  Both layers sit at `(-16, -8)` so that **cell (x, y) has its centre at ((x−y)·16, (x+y)·8)**. Use that
-  formula to place furniture exactly on a tile.
+- **¾ top-down view**: the floor is a grid of square 16×16 tiles; objects show their top and their
+  front face, and the back wall shows its front face (3 tiles tall). The game renders at **480×270**
+  and is scaled up (3× in the default 1440×810 window, 4× in 1080p fullscreen) so pixels stay crisp.
+- **TileMapLayer** (`Cafe.tscn` → `Floor`, `Walls`): TileSets in `art/tiles/*.tres`. Tile (x, y)
+  covers pixels (16x, 16y)–(16x+15, 16y+15). The walkable room is tiles x 0–19, y 0–9; the back wall
+  is painted in rows −3…−1. Paint new floor/walls with the TileMap editor.
 - **Y-sorting** (`Entities` node, `y_sort_enabled`): everything that stands on the floor is a child of
-  `Entities`, and Godot draws it by its Y position so things in front cover things behind. Each object's
-  origin is the floor point it stands on (sprites use `offset` to sit above it). Multi-cell objects
-  (counter, PC + chair) are split into per-cell sprites inside a y-sorted parent, so the sorting stays correct.
-- **CharacterBody2D + MoveAndSlide** (`Player.cs`): screen-space input with the vertical axis halved,
-  so walking speed is the same in every floor direction. In isometric view the floor axes aren't at
-  right angles on screen, so walking *into* a row of desks makes you slide along it. That's normal.
-- **Collision**: furniture is `StaticBody2D` with a small diamond `CollisionPolygon2D` "footprint" on
-  the floor; the room is a `CollisionPolygon2D` in *Segments* mode (`RoomBounds`). Physics layer 1 = world.
+  `Entities`; Godot draws it by its Y position so things lower on screen cover things behind them.
+  Each object's **origin is the floor point it stands on** (bottom-centre); sprites use `offset` to sit
+  above it. Multi-part objects (PC desk + chair, counter segments) keep their parts in a y-sorted parent.
+- **CharacterBody2D + MoveAndSlide** (`Player.cs`): input vector × speed. `Facing.cs` turns a movement
+  direction into the sprite column (down / up / side, side flipped for left).
+- **Collision**: furniture is `StaticBody2D` with a small `CollisionPolygon2D` "footprint" at its base
+  (only the bottom part, so you can walk "behind" the top of tall objects); the room is a
+  `CollisionPolygon2D` in *Segments* mode (`RoomBounds`). Physics layer 1 = world.
 - **Interaction**: each interactable has an `Area2D` on physics layer 2 ("interaction"). The player's
-  `InteractionSensor` area finds overlapping ones; the nearest that returns a prompt wins. Prompts can be
-  disabled (info only) or require holding the key (`HoldSeconds`).
+  `InteractionSensor` area finds overlapping ones; the nearest that returns a prompt wins, gets a light
+  highlight, and its prompt is shown above the player's head. Prompts can be disabled (info only) or
+  require holding the key (`HoldSeconds`).
+- **Customers** walk an L-shaped route: door → straight down → along the aisle → chair
+  (`CustomerView.RouteFromDoor`). Keep the door column and aisles free when you change the layout.
 - **Scene instancing**: `ComputerStation.tscn` is reused six times with different exported `StationId`
-  / `DisplayName`. `Prop.tscn` is reused for all decoration (only the sprite frame differs).
+  / `DisplayName`. `Prop.tscn` is reused for all decoration (sprite frame and footprint differ).
+  `Counter` and `NetworkRack` have a `ServicePoint` marker (where an employee stands).
 - **Lighting**: a `CanvasModulate` slightly dims the room and a few `PointLight2D`s add warm/neon glow.
 - **UI**: `CanvasLayer` + Containers, a shared `Theme` (`ui/theme.tres`), `%UniqueName` node access.
 

@@ -16,7 +16,7 @@ public static class FloatingText
         label.AddThemeColorOverride("font_color", color);
         label.AddThemeColorOverride("font_outline_color", new Color("1c1426"));
         label.AddThemeConstantOverride("outline_size", 4);
-        label.AddThemeFontSizeOverride("font_size", 10);
+        label.AddThemeFontSizeOverride("font_size", 8);
         parent.AddChild(label);
         label.GlobalPosition = globalPosition - new Vector2(40, 6);
 

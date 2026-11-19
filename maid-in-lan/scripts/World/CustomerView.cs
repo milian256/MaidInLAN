@@ -7,11 +7,13 @@ namespace MaidInLAN.World;
 /// <summary>
 /// Visual representation of one CustomerState: walks in, sits at the PC, walks out.
 /// It owns no gameplay data - it only mirrors the state (so it works the same with a server).
-/// Customers walk in straight lines via the aisle point of their station; no pathfinding needed.
+/// Customers walk an "L"-shaped route: from the door straight down to the height of their
+/// station's aisle point, then sideways along the aisle, then into the chair. The café layout
+/// keeps the door column and the aisles free, so no pathfinding is needed.
 /// </summary>
 public partial class CustomerView : Node2D
 {
-    private const int FrameFront = 0, FrameBack = 1, FrameSitting = 2;
+    private const int FrameSitting = 3; // columns 0-2 are the walking directions (see Facing)
 
     public int CustomerId { get; private set; }
 
@@ -23,6 +25,7 @@ public partial class CustomerView : Node2D
     private bool _leaving;
     private Vector2 _lastPosition;
     private int _look;
+    private Facing _facing = Facing.Down;
 
     public override void _Ready()
     {
@@ -40,7 +43,7 @@ public partial class CustomerView : Node2D
         if (customer.Phase == CustomerPhase.Arriving)
         {
             GlobalPosition = door;
-            WalkAlong(walkTime, door, station.ApproachPosition, SeatSpot());
+            WalkAlong(walkTime, RouteFromDoor());
         }
         else
         {
@@ -66,7 +69,9 @@ public partial class CustomerView : Node2D
             _leaving = true;
             _mood.Visible = true;
             _mood.Frame = (int)(customer.LeftAngry ? IconId.Angry : IconId.Heart);
-            var walkOut = WalkAlong(GameManager.Instance.Rules.WalkTime, GlobalPosition, _station.ApproachPosition, _door);
+            var route = RouteFromDoor();
+            System.Array.Reverse(route);
+            var walkOut = WalkAlong(GameManager.Instance.Rules.WalkTime, route);
             walkOut.Finished += QueueFree;
         }
 
@@ -82,18 +87,25 @@ public partial class CustomerView : Node2D
         int column = FrameSitting;
         if (walking)
         {
-            column = moved.Y < 0 ? FrameBack : FrameFront;
-            if (Mathf.Abs(moved.X) > 0.01f) _sprite.FlipH = moved.X < 0;
+            _facing = FacingExtensions.FromDirection(moved, _facing, out bool flip, _sprite.FlipH);
+            _sprite.FlipH = flip;
+            column = (int)_facing;
         }
         else
         {
             _sprite.FlipH = false;
         }
-        _sprite.Frame = _look * 3 + column;
+        _sprite.Frame = _look * _sprite.Hframes + column;
     }
 
     /// <summary>Seat position, nudged 1px up so the chair's backrest is drawn in front of the customer.</summary>
     private Vector2 SeatSpot() => _station.SeatPosition + new Vector2(0, -1);
+
+    private Vector2[] RouteFromDoor()
+    {
+        var aisle = _station.ApproachPosition;
+        return new[] { _door, new Vector2(_door.X, aisle.Y), aisle, SeatSpot() };
+    }
 
     private Tween WalkAlong(float totalTime, params Vector2[] points)
     {

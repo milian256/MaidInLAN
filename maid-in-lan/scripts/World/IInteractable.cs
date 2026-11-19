@@ -1,5 +1,3 @@
-using Godot;
-
 namespace MaidInLAN.World;
 
 /// <summary>What the player would do by pressing the interact key.</summary>
@@ -10,7 +8,8 @@ public readonly record struct InteractionPrompt(string Text, bool Enabled = true
 
 /// <summary>
 /// Implemented by any node the player can interact with. The node needs a child Area2D on the
-/// "interaction" physics layer (layer 2) so the player's sensor can find it.
+/// "interaction" physics layer (layer 2) so the player's sensor can find it. If the node is a
+/// CanvasItem (Node2D, StaticBody2D...) the player highlights it while it is the current target.
 /// </summary>
 public interface IInteractable
 {
@@ -18,7 +17,4 @@ public interface IInteractable
     InteractionPrompt? GetPrompt(Player player);
 
     void Interact(Player player);
-
-    /// <summary>Global position where the prompt label is drawn.</summary>
-    Vector2 PromptPosition { get; }
 }

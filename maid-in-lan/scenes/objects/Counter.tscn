@@ -1,9 +1,12 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/World/Counter.cs" id="1_script"]
 [ext_resource type="Texture2D" path="res://art/objects/counter.png" id="2_counter"]
 [ext_resource type="Texture2D" path="res://art/ui/icons.png" id="3_icons"]
 [ext_resource type="PackedScene" path="res://scenes/world/Bubble.tscn" id="4_bubble"]
+
+[sub_resource type="RectangleShape2D" id="interact_shape"]
+size = Vector2(96, 14)
 
 [node name="Counter" type="StaticBody2D"]
 y_sort_enabled = true
@@ -12,38 +15,45 @@ script = ExtResource("1_script")
 [node name="Segment0" type="Sprite2D" parent="."]
 texture = ExtResource("2_counter")
 centered = false
-offset = Vector2(-16, -48)
+offset = Vector2(-8, -32)
 hframes = 4
 frame = 3
 
 [node name="Segment1" type="Sprite2D" parent="."]
-position = Vector2(16, 8)
+position = Vector2(16, 0)
 texture = ExtResource("2_counter")
 centered = false
-offset = Vector2(-16, -48)
+offset = Vector2(-8, -32)
 hframes = 4
 frame = 1
 
 [node name="Segment2" type="Sprite2D" parent="."]
-position = Vector2(32, 16)
+position = Vector2(32, 0)
 texture = ExtResource("2_counter")
 centered = false
-offset = Vector2(-16, -48)
+offset = Vector2(-8, -32)
 hframes = 4
 frame = 2
 
 [node name="Segment3" type="Sprite2D" parent="."]
-position = Vector2(48, 24)
+position = Vector2(48, 0)
 texture = ExtResource("2_counter")
 centered = false
-offset = Vector2(-16, -48)
+offset = Vector2(-8, -32)
 hframes = 4
 
 [node name="Segment4" type="Sprite2D" parent="."]
-position = Vector2(64, 32)
+position = Vector2(64, 0)
 texture = ExtResource("2_counter")
 centered = false
-offset = Vector2(-16, -48)
+offset = Vector2(-8, -32)
+hframes = 4
+
+[node name="Segment5" type="Sprite2D" parent="."]
+position = Vector2(80, 0)
+texture = ExtResource("2_counter")
+centered = false
+offset = Vector2(-8, -32)
 hframes = 4
 
 [node name="ReadySlots" type="Node2D" parent="."]
@@ -51,36 +61,39 @@ y_sort_enabled = true
 
 [node name="Slot0" type="Sprite2D" parent="ReadySlots"]
 visible = false
-position = Vector2(42, 25)
+position = Vector2(48, 1)
 texture = ExtResource("3_icons")
 offset = Vector2(0, -22)
 hframes = 15
 
 [node name="Slot1" type="Sprite2D" parent="ReadySlots"]
 visible = false
-position = Vector2(56, 33)
+position = Vector2(64, 1)
 texture = ExtResource("3_icons")
 offset = Vector2(0, -22)
 hframes = 15
 
 [node name="Slot2" type="Sprite2D" parent="ReadySlots"]
 visible = false
-position = Vector2(70, 35)
+position = Vector2(80, 1)
 texture = ExtResource("3_icons")
 offset = Vector2(0, -22)
 hframes = 15
 
 [node name="Footprint" type="CollisionPolygon2D" parent="."]
-polygon = PackedVector2Array(-1, -8, 79, 32, 66, 39, -14, -1)
+polygon = PackedVector2Array(-8, -12, 88, -12, 88, 0, -8, 0)
+
+[node name="ServicePoint" type="Marker2D" parent="."]
+position = Vector2(64, 12)
 
 [node name="InteractionArea" type="Area2D" parent="."]
-position = Vector2(16, 20)
+position = Vector2(40, 9)
 collision_layer = 2
 collision_mask = 0
 monitoring = false
 
-[node name="Shape" type="CollisionPolygon2D" parent="InteractionArea"]
-polygon = PackedVector2Array(-30, -21, 50, 19, 30, 29, -50, -11)
+[node name="Shape" type="CollisionShape2D" parent="InteractionArea"]
+shape = SubResource("interact_shape")
 
 [node name="Bubble" parent="." instance=ExtResource("4_bubble")]
-position = Vector2(14, -38)
+position = Vector2(16, -46)

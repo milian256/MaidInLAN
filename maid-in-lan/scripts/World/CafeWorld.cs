@@ -31,6 +31,13 @@ public partial class CafeWorld : Node2D
         foreach (var rack in _entities.GetChildren().OfType<NetworkRack>())
             _equipmentNodes[rack.EquipmentId] = rack;
 
+        // Keep interaction prompts inside the room's walls.
+        var room = GetNode<CollisionPolygon2D>("RoomBounds/Outline");
+        var roomRect = new Rect2(room.GlobalPosition + room.Polygon[0], Vector2.Zero);
+        foreach (var point in room.Polygon) roomRect = roomRect.Expand(room.GlobalPosition + point);
+        foreach (var player in _entities.GetChildren().OfType<Player>())
+            player.PromptLimits = roomRect;
+
         if (GameManager.Instance != null)
             GameManager.Instance.CafeEventRaised += OnCafeEvent;
     }

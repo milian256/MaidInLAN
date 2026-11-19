@@ -30,8 +30,6 @@ public partial class ComputerStation : StaticBody2D, IInteractable
     /// <summary>A walkable spot in the aisle next to the chair, used by walking customers.</summary>
     public Vector2 ApproachPosition => _approach.GlobalPosition;
 
-    public Vector2 PromptPosition => GlobalPosition + new Vector2(16, -46);
-
     public override void _Ready()
     {
         AddToGroup(Group);
