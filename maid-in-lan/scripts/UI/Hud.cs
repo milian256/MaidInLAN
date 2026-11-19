@@ -8,37 +8,60 @@ using MaidInLAN.World;
 namespace MaidInLAN.UI;
 
 /// <summary>
-/// The in-game interface. It only READS the café state every frame and shows it; the only
-/// commands it sends are menu actions (next shift, pause, back to title).
+/// The in-game interface. It READS the café state every frame and shows it; the only commands it
+/// sends are menu actions (next day, spend skill point, pause, back to title).
 /// Nodes are looked up with %UniqueName - see "Access as Unique Name" in the scene tree.
 /// </summary>
 public partial class Hud : CanvasLayer
 {
-    private const int MaxRequestRows = 7;
-    private const float ToastSeconds = 2.8f;
+    private const int MaxRequestRows = 6;
+    private const float ToastSeconds = 3f;
 
-    private Label _money, _satisfactionLabel, _shift, _network, _pcs, _carry, _toast, _summaryTitle, _summaryStats;
-    private ProgressBar _satisfaction;
-    private TextureRect _networkIcon, _carryIcon;
-    private Control _carryPanel, _toastPanel, _summary, _pause, _requestsPanel;
-    private VBoxContainer _requestList;
-    private readonly List<RequestRow> _rows = new();
+    // Top bar
+    private Label _money, _prestige, _satisfactionLabel, _clock, _network, _pcs;
+    private ProgressBar _prestigeBar, _satisfaction;
+    private TextureRect _networkIcon;
+    // Right column
+    private Control _requestsPanel, _goalsPanel;
+    private VBoxContainer _requestList, _goalList;
+    private Label _level, _points;
+    private ProgressBar _xpBar;
+    // Bottom
+    private Control _carryPanel, _toastPanel;
+    private TextureRect _carryIcon;
+    private Label _carry, _toast;
+    // Overlays
+    private Control _summary, _pause;
+    private Label _summaryTitle, _summaryReason, _summaryGoals, _summaryPrestige, _skillsTitle;
+    private GridContainer _summaryStats;
+    private readonly Dictionary<Skill, Button> _skillButtons = new();
+
+    private readonly List<IconRow> _requestRows = new();
+    private readonly List<IconRow> _goalRows = new();
     private float _toastTimeLeft;
     private ShiftPhase _lastPhase = ShiftPhase.NotStarted;
 
-    private record RequestRow(HBoxContainer Root, TextureRect Icon, Label Text, ProgressBar Patience);
+    /// <summary>One line of a list: icon, text and an optional small bar.</summary>
+    private record IconRow(HBoxContainer Root, TextureRect Icon, Label Text, ProgressBar Bar);
 
     public override void _Ready()
     {
         _money = GetNode<Label>("%Money");
+        _prestige = GetNode<Label>("%Prestige");
+        _prestigeBar = GetNode<ProgressBar>("%PrestigeBar");
         _satisfaction = GetNode<ProgressBar>("%Satisfaction");
         _satisfactionLabel = GetNode<Label>("%SatisfactionLabel");
-        _shift = GetNode<Label>("%Shift");
+        _clock = GetNode<Label>("%Clock");
         _network = GetNode<Label>("%Network");
         _networkIcon = GetNode<TextureRect>("%NetworkIcon");
         _pcs = GetNode<Label>("%Pcs");
         _requestsPanel = GetNode<Control>("%RequestsPanel");
         _requestList = GetNode<VBoxContainer>("%RequestList");
+        _goalsPanel = GetNode<Control>("%GoalsPanel");
+        _goalList = GetNode<VBoxContainer>("%GoalList");
+        _level = GetNode<Label>("%Level");
+        _points = GetNode<Label>("%Points");
+        _xpBar = GetNode<ProgressBar>("%XpBar");
         _carryPanel = GetNode<Control>("%CarryPanel");
         _carryIcon = GetNode<TextureRect>("%CarryIcon");
         _carry = GetNode<Label>("%Carry");
@@ -46,20 +69,28 @@ public partial class Hud : CanvasLayer
         _toast = GetNode<Label>("%Toast");
         _summary = GetNode<Control>("%Summary");
         _summaryTitle = GetNode<Label>("%SummaryTitle");
-        _summaryStats = GetNode<Label>("%SummaryStats");
+        _summaryReason = GetNode<Label>("%SummaryReason");
+        _summaryStats = GetNode<GridContainer>("%SummaryStats");
+        _summaryGoals = GetNode<Label>("%SummaryGoals");
+        _summaryPrestige = GetNode<Label>("%SummaryPrestige");
+        _skillsTitle = GetNode<Label>("%SkillsTitle");
         _pause = GetNode<Control>("%Pause");
 
         GetNode<TextureRect>("%MoneyIcon").Texture = Icons.Get(IconId.Coin);
+        GetNode<TextureRect>("%PrestigeIcon").Texture = Icons.Get(IconId.Star);
         GetNode<TextureRect>("%HeartIcon").Texture = Icons.Get(IconId.Heart);
         GetNode<TextureRect>("%ClockIcon").Texture = Icons.Get(IconId.Clock);
         GetNode<TextureRect>("%PcIcon").Texture = Icons.Get(IconId.Pc);
+        GetNode<TextureRect>("%PersonIcon").Texture = Icons.Get(IconId.Person);
 
         GetNode<Button>("%NextShiftButton").Pressed += () => GameManager.Instance.StartNextShift();
         GetNode<Button>("%SummaryTitleButton").Pressed += () => GameManager.Instance.GoToTitle();
         GetNode<Button>("%ResumeButton").Pressed += () => SetPaused(false);
         GetNode<Button>("%PauseTitleButton").Pressed += () => GameManager.Instance.GoToTitle();
+        CreateSkillButtons();
 
-        for (int i = 0; i < MaxRequestRows; i++) _rows.Add(CreateRequestRow());
+        for (int i = 0; i < MaxRequestRows; i++) _requestRows.Add(CreateRow(_requestList, withBar: true));
+        for (int i = 0; i < GoalRules.GoalsPerDay; i++) _goalRows.Add(CreateRow(_goalList, withBar: false));
 
         _summary.Visible = false;
         _pause.Visible = false;
@@ -93,37 +124,50 @@ public partial class Hud : CanvasLayer
         var game = GameManager.Instance;
         var state = game?.Session?.State;
         if (state == null) return;
+        var me = state.GetPlayer(game.LocalPlayerId);
 
-        UpdateTopBar(state);
+        UpdateTopBar(state, game.Rules);
         UpdateRequests(state);
-        UpdateCarry(state, game.LocalPlayerId);
+        UpdateGoals(state);
+        UpdateEmployee(me);
+        UpdateCarry(state, me);
         UpdateToast((float)delta);
-        UpdateSummary(state);
+        if (state.Phase != _lastPhase)
+        {
+            _lastPhase = state.Phase;
+            _summary.Visible = state.Phase == ShiftPhase.Ended;
+            if (_summary.Visible)
+            {
+                RefreshSummary(state, me);
+                GetNode<Button>("%NextShiftButton").GrabFocus();
+            }
+        }
     }
 
-    // ------------------------------------------------------------------ sections
+    // ------------------------------------------------------------------ top bar & right column
 
-    private void UpdateTopBar(CafeState state)
+    private void UpdateTopBar(CafeState state, ShiftRules rules)
     {
         _money.Text = $"${state.Money}";
+        _prestige.Text = $"Lv {state.PrestigeLevel.Level}";
+        _prestigeBar.Value = PrestigeRules.Progress01(state.Prestige);
+        _prestigeBar.TooltipText = state.PrestigeLevel.Name;
         _satisfaction.Value = state.Satisfaction;
         _satisfactionLabel.Text = $"{Mathf.RoundToInt(state.Satisfaction)}%";
-
-        int seconds = Mathf.CeilToInt(state.ShiftTimeLeft);
-        _shift.Text = $"Shift {state.ShiftNumber}  {seconds / 60}:{seconds % 60:00}";
+        _clock.Text = GameClock.Format(state, rules);
 
         bool down = state.IsNetworkDown;
-        _network.Text = down ? "Network DOWN" : "Network OK";
+        _network.Text = down ? "DOWN" : "OK";
         _network.Modulate = down ? new Color("ff4d5e") : Colors.White;
         _networkIcon.Texture = Icons.Get(down ? IconId.WifiBad : IconId.WifiOk);
 
         var pcs = state.Equipment.Where(e => e.Kind == EquipmentKind.Computer).ToList();
-        _pcs.Text = $"PCs {pcs.Count(p => !p.IsBroken)}/{pcs.Count}";
+        _pcs.Text = $"{pcs.Count(p => !p.IsBroken)}/{pcs.Count}";
     }
 
     private void UpdateRequests(CafeState state)
     {
-        var entries = new List<(IconId icon, string text, float? patience)>();
+        var entries = new List<(IconId icon, string text, float? bar)>();
 
         foreach (var eq in state.Equipment.Where(e => e.IsBroken))
         {
@@ -136,13 +180,13 @@ public partial class Hud : CanvasLayer
         foreach (var c in state.Customers.OrderBy(c => c.Patience))
         {
             string station = state.GetEquipment(c.StationId)?.DisplayName ?? c.StationId;
+            if (c.IsPro) station += " PRO";
             float p = c.PatienceMax > 0 ? c.Patience / c.PatienceMax : 1f;
             if (c.Phase == CustomerPhase.WantsToOrder)
                 entries.Add((IconId.Exclaim, $"{station} order!", p));
             else if (c.Phase == CustomerPhase.WaitingForOrder && c.WantedItem is MenuItem item)
             {
-                var order = state.GetOrderForCustomer(c.Id);
-                string status = order?.Status switch
+                string status = state.GetOrderForCustomer(c.Id)?.Status switch
                 {
                     OrderStatus.Preparing => "...",
                     OrderStatus.Ready => "ready",
@@ -154,23 +198,53 @@ public partial class Hud : CanvasLayer
         }
 
         _requestsPanel.Visible = entries.Count > 0;
-        for (int i = 0; i < _rows.Count; i++)
+        for (int i = 0; i < _requestRows.Count; i++)
         {
-            var row = _rows[i];
+            var row = _requestRows[i];
             row.Root.Visible = i < entries.Count;
             if (i >= entries.Count) continue;
-            var (icon, text, patience) = entries[i];
+            var (icon, text, bar) = entries[i];
             row.Icon.Texture = Icons.Get(icon);
             row.Text.Text = text;
-            row.Patience.Visible = patience.HasValue;
-            row.Patience.Value = patience ?? 0;
-            row.Patience.Modulate = patience is < 0.25f ? new Color("ff4d5e") : Colors.White;
+            row.Bar.Visible = bar.HasValue;
+            row.Bar.Value = bar ?? 0;
+            row.Bar.Modulate = bar is < 0.25f ? new Color("ff4d5e") : Colors.White;
         }
     }
 
-    private void UpdateCarry(CafeState state, int playerId)
+    private void UpdateGoals(CafeState state)
     {
-        var order = state.GetPlayer(playerId)?.CarriedOrderId is int id ? state.GetOrder(id) : null;
+        _goalsPanel.Visible = state.Goals.Count > 0;
+        for (int i = 0; i < _goalRows.Count; i++)
+        {
+            var row = _goalRows[i];
+            row.Root.Visible = i < state.Goals.Count;
+            if (i >= state.Goals.Count) continue;
+            var goal = state.Goals[i];
+            row.Icon.Texture = Icons.Get(goal.Status switch
+            {
+                GoalStatus.Completed => IconId.Check,
+                GoalStatus.Failed => IconId.Angry,
+                _ => IconId.Hourglass,
+            });
+            bool showCount = goal.Status == GoalStatus.Active && goal.Target > 0 &&
+                             goal.Type != GoalType.FinishWithSatisfaction;
+            row.Text.Text = showCount ? $"{goal.Description} {goal.Progress}/{goal.Target}" : goal.Description;
+            row.Root.Modulate = goal.Status == GoalStatus.Active ? Colors.White : new Color(1, 1, 1, 0.55f);
+        }
+    }
+
+    private void UpdateEmployee(PlayerState me)
+    {
+        if (me == null) return;
+        _level.Text = $"Lv {me.Level}";
+        _points.Text = me.UnspentPoints > 0 ? $"+{me.UnspentPoints} pt" : "";
+        _xpBar.Value = (float)me.Xp / ProgressionRules.XpToNextLevel(me.Level);
+    }
+
+    private void UpdateCarry(CafeState state, PlayerState me)
+    {
+        var order = me?.CarriedOrderId is int id ? state.GetOrder(id) : null;
         _carryPanel.Visible = order != null;
         if (order == null) return;
         _carryIcon.Texture = Icons.Get(Icons.ForItem(order.Item));
@@ -186,38 +260,13 @@ public partial class Hud : CanvasLayer
         if (_toastTimeLeft <= 0) _toastPanel.Visible = false;
     }
 
-    private void UpdateSummary(CafeState state)
-    {
-        if (state.Phase == _lastPhase) return;
-        _lastPhase = state.Phase;
-
-        bool ended = state.Phase == ShiftPhase.Ended;
-        _summary.Visible = ended;
-        if (!ended) return;
-
-        var s = state.Stats;
-        string grade = state.Satisfaction >= 80 ? "Legendary café!" :
-            state.Satisfaction >= 55 ? "Solid shift." :
-            state.Satisfaction > 0 ? "Chaotic, but you survived." : "Ouch.";
-        _summaryTitle.Text = $"Shift {state.ShiftNumber} over";
-        _summaryStats.Text =
-            $"{state.ShiftEndReason}\n\n" +
-            $"Money earned: ${s.MoneyEarned}\n" +
-            $"Orders served: {s.OrdersServed}\n" +
-            $"Repairs: {s.Repairs}\n" +
-            $"Happy customers: {s.HappyCustomers}\n" +
-            $"Angry customers: {s.AngryCustomers}\n" +
-            $"Satisfaction: {Mathf.RoundToInt(state.Satisfaction)}%\n\n" +
-            $"{grade}   Total cash: ${state.Money}";
-        GetNode<Button>("%NextShiftButton").GrabFocus();
-    }
-
     private void OnCafeEvent(CafeEvent e)
     {
-        // Arrivals happen constantly - not worth a message.
-        if (e.Type is CafeEventType.CustomerArrived) return;
-        // With several players, only show rejections meant for us.
-        if (e.Type == CafeEventType.ActionRejected && e.PlayerId != GameManager.Instance.LocalPlayerId) return;
+        // Arrivals happen constantly - only pro gamers are worth a message.
+        if (e.Type == CafeEventType.CustomerArrived && !e.Message.Contains("pro")) return;
+        // With several players, only show rejections and level-ups meant for us.
+        if (e.Type is CafeEventType.ActionRejected or CafeEventType.LevelUp &&
+            e.PlayerId != GameManager.Instance.LocalPlayerId) return;
 
         _toast.Text = e.Message;
         _toastPanel.Visible = true;
@@ -225,7 +274,86 @@ public partial class Hud : CanvasLayer
         _toastTimeLeft = ToastSeconds;
     }
 
-    private RequestRow CreateRequestRow()
+    // ------------------------------------------------------------------ end-of-day summary
+
+    private void RefreshSummary(CafeState state, PlayerState me)
+    {
+        var report = state.LastDay;
+        var s = state.Stats;
+        _summaryTitle.Text = $"Day {state.Day} ({GameClock.Weekday(state.Day)}) complete";
+        _summaryReason.Text = state.ShiftEndReason;
+
+        foreach (var child in _summaryStats.GetChildren()) child.QueueFree();
+        AddStat("Earned", $"${s.MoneyEarned}");
+        AddStat("Orders", s.OrdersServed.ToString());
+        AddStat("Repairs", s.Repairs.ToString());
+        AddStat("Mood", $"{Mathf.RoundToInt(state.Satisfaction)}%");
+        AddStat("Happy", s.HappyCustomers.ToString());
+        AddStat("Angry", s.AngryCustomers.ToString());
+
+        if (report != null)
+        {
+            _summaryGoals.Text = $"Goals: {report.GoalsCompleted}/{report.GoalsTotal} done" +
+                                 (report.GoalMoney > 0 ? $"  (+${report.GoalMoney} bonus)" : "");
+            var level = state.PrestigeLevel;
+            var next = PrestigeRules.NextLevel(level);
+            string sign = report.PrestigeGained >= 0 ? "+" : "";
+            string progress = next != null ? $"{state.Prestige}/{next.PointsRequired}" : "max";
+            string text = $"Prestige {sign}{report.PrestigeGained}  >  Lv {level.Level} {level.Name} ({progress})";
+            if (report.PrestigeLevelAfter > report.PrestigeLevelBefore)
+            {
+                text += "\nNEW LEVEL! Busier days, higher prices";
+                if (report.Unlocked.Count > 0) text += $", new: {string.Join(", ", report.Unlocked)}";
+            }
+            _summaryPrestige.Text = text;
+        }
+        RefreshSkills(me);
+    }
+
+    private void AddStat(string name, string value)
+    {
+        _summaryStats.AddChild(new Label { Text = name, Modulate = new Color(1, 1, 1, 0.7f) });
+        _summaryStats.AddChild(new Label { Text = value });
+    }
+
+    private void CreateSkillButtons()
+    {
+        var grid = GetNode<GridContainer>("%SkillGrid");
+        foreach (var skill in System.Enum.GetValues<Skill>())
+        {
+            var button = new Button
+            {
+                TooltipText = ProgressionRules.Describe(skill),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            };
+            button.Pressed += () =>
+            {
+                var game = GameManager.Instance;
+                game.Session.SpendSkillPoint(game.LocalPlayerId, skill);
+                RefreshSkills(game.Session.State.GetPlayer(game.LocalPlayerId));
+            };
+            grid.AddChild(button);
+            _skillButtons[skill] = button;
+        }
+    }
+
+    private void RefreshSkills(PlayerState me)
+    {
+        if (me == null) return;
+        _skillsTitle.Text = me.UnspentPoints > 0
+            ? $"Employee Lv {me.Level} - {me.UnspentPoints} skill point(s) to spend:"
+            : $"Employee Lv {me.Level} - next point at Lv {me.Level + 1}";
+        foreach (var (skill, button) in _skillButtons)
+        {
+            int points = ProgressionRules.PointsIn(me, skill);
+            button.Text = $"+ {skill} ({points}/{ProgressionRules.MaxSkillPoints})";
+            button.Disabled = !ProgressionRules.CanSpend(me, skill);
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static IconRow CreateRow(VBoxContainer parent, bool withBar)
     {
         var root = new HBoxContainer();
         root.AddThemeConstantOverride("separation", 2);
@@ -241,11 +369,12 @@ public partial class Hud : CanvasLayer
             MaxValue = 1,
             ShowPercentage = false,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            Visible = withBar,
         };
         root.AddChild(icon);
         root.AddChild(text);
         root.AddChild(bar);
-        _requestList.AddChild(root);
-        return new RequestRow(root, icon, text, bar);
+        parent.AddChild(root);
+        return new IconRow(root, icon, text, bar);
     }
 }

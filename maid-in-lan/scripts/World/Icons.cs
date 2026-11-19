@@ -8,13 +8,14 @@ namespace MaidInLAN.World;
 public enum IconId
 {
     Coffee, Soda, Chips, Exclaim, Wrench, Heart, Angry, Coin, WifiOk, WifiBad, Clock, Pc, Hourglass, Check, Person,
+    EnergyDrink, Noodles, Star,
 }
 
 public static class Icons
 {
     public const string SheetPath = "res://art/ui/icons.png";
     public const int Size = 16;
-    public const int Count = 15;
+    public const int Count = 18; // keep in sync with the hframes of every Sprite2D that uses icons.png
 
     private static readonly Dictionary<IconId, AtlasTexture> Cache = new();
 
@@ -22,6 +23,8 @@ public static class Icons
     {
         MenuItem.Coffee => IconId.Coffee,
         MenuItem.Soda => IconId.Soda,
+        MenuItem.EnergyDrink => IconId.EnergyDrink,
+        MenuItem.Noodles => IconId.Noodles,
         _ => IconId.Chips,
     };
 

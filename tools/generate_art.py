@@ -636,6 +636,7 @@ def make_characters():
         (c("8a5a2b"), c("5f9e6e"), c("437a52")),
         (c("d9c27a"), c("4a78c2"), c("355a96")),
         (c("3a2f5c"), c("c45b8c"), c("963f69")),
+        (c("1c1a26"), c("2b2a3a"), c("d9a93b")),  # row 4: "pro gamer" (black + gold)
     ]
     sheet = Image.new("RGBA", (16 * 4, 24 * len(looks)), (0, 0, 0, 0))
     for r, (hair, main, dark) in enumerate(looks):
@@ -862,10 +863,53 @@ ICONS = {
         "............",
         "............",
     ],
+    "energy": [
+        "....oooo....",
+        "...owwwwo...",
+        "...okkkko...",
+        "...okkgko...",
+        "...okggko...",
+        "...oggkko...",
+        "...okggko...",
+        "...okgkko...",
+        "...okkkko...",
+        "...okkkko...",
+        "...owwwwo...",
+        "....oooo....",
+    ],
+    "noodles": [
+        "........yy..",
+        ".......yy...",
+        "..w.w.yy....",
+        ".w.w.yy.....",
+        ".oooooooooo.",
+        ".owwwwwwwwo.",
+        ".orrrrrrrro.",
+        ".owwwwwwwwo.",
+        "..owwwwwwo..",
+        "..owwwwwwo..",
+        "...oooooo...",
+        "............",
+    ],
+    "star": [
+        ".....oo.....",
+        "....oyyo....",
+        "....oyyo....",
+        "oooooyyooooo",
+        "oyyyyyyyyyyo",
+        ".oyyyyyyyyo.",
+        "..oyyyyyyo..",
+        "..oyyyyyyo..",
+        ".oyyyooyyyo.",
+        ".oyyo..oyyo.",
+        "oyyo....oyyo",
+        "ooo......ooo",
+    ],
 }
 ICON_PAL = {
     "o": PAL["outline"], "w": PAL["white"], "b": c("6b3e2a"), "r": PAL["red"], "y": PAL["yellow"],
     "g": PAL["green"], "c": PAL["neon_cyan"], "s": PAL["steel"],
+    "k": PAL["metal_dark"],
 }
 
 

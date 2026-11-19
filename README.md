@@ -48,10 +48,18 @@ godot --headless --path . res://scenes/dev/SmokeTest.tscn   # automated play-thr
 4. PCs crash (wrench bubble, bluescreen): **hold E** next to them. The router can crash too
    (whole café lags, satisfaction drains): **hold E** at the server rack.
 5. Customers whose patience bar runs out leave angry (−satisfaction). Happy customers pay for their session.
-6. After 3 minutes (or if satisfaction hits 0) the shift ends with a summary.
+6. A day lasts 3 minutes (14:00–23:00 on the café clock), or until satisfaction hits 0.
+
+**Progression** (saved automatically at the end of every day; *Continue* on the title screen):
+- **Daily goals:** three per day (right side of the screen), e.g. "Serve 6 orders". They pay money and prestige.
+- **Prestige** (star in the top bar): the café's reputation. New levels mean more customers, higher prices,
+  new menu items (energy drink at Lv 2, noodles at Lv 3) and "pro gamers" (black and gold: impatient, big tips).
+- **Employee level:** you earn XP for taking orders, serving and repairing. Each level gives a skill point
+  to spend on the end-of-day screen: Speed, Repair, Service (tips) or Stamina.
+- Quitting in the middle of a day does not save that day.
 
 **Debug keys** (only when run from the editor / debug builds): F1 spawn customer · F2 break a busy PC ·
-F3 crash router · F4 make a customer order now · F5 end shift. All café events are printed to the Output panel.
+F3 crash router · F4 make a customer order now · F5 end the day. All café events are printed to the Output panel.
 
 ## Project layout
 
@@ -71,7 +79,7 @@ maid-in-lan/                 Godot project (open this folder in Godot)
     UI/                      HUD and title screen
     Dev/                     SmokeTest
   art/                       Pixel art PNGs + TileSets (generated, see tools/)
-  fonts/                     Pixelify Sans (OFL)
+  fonts/                     Jersey 10 pixel font (OFL)
   ui/theme.tres              Shared UI theme (font, panels, buttons, bars)
 tools/generate_art.py        Regenerates the placeholder art (Python + Pillow, optional)
 docs/                        Architecture, server plan, assets/licences, next steps

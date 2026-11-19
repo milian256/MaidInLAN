@@ -7,6 +7,8 @@ namespace MaidInLAN.Core;
 public class ShiftRules
 {
     public float ShiftDuration { get; set; } = 180f;
+    public int OpeningHour { get; set; } = 14; // the shift is shown as a clock from opening...
+    public int ClosingHour { get; set; } = 23; // ...to closing time
     public float StartSatisfaction { get; set; } = 70f;
 
     // Movement & stamina (Shift = sprint)
@@ -28,6 +30,8 @@ public class ShiftRules
     public float DeliveryPatience { get; set; } = 45f; // waiting for the food/drink
     public float RepairPatience { get; set; } = 35f;   // sitting at a broken PC
     public int SessionFee { get; set; } = 6;           // paid when a customer leaves happy
+    public float ProPatienceFactor { get; set; } = 0.7f; // pro gamers have 30% less patience...
+    public int ProTipBonus { get; set; } = 3;            // ...but tip more
 
     // Equipment
     public float FirstBreakdownDelay { get; set; } = 20f;

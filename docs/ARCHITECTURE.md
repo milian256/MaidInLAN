@@ -21,7 +21,7 @@
 | Layer | Where | Rule of thumb |
 |---|---|---|
 | **State** | `scripts/Core/CafeState.cs` | Plain data classes (money, satisfaction, customers, orders, equipment, players). Serializable to JSON. |
-| **Rules** | `scripts/Core/LocalCafeSession.cs`, `ShiftRules.cs`, `Menu.cs` | The only code that *changes* state. No `using Godot;` in `Core/`. |
+| **Rules** | `scripts/Core/LocalCafeSession.cs` plus focused rule files: `StaminaRules`, `ProgressionRules` (XP, skills), `PrestigeRules`, `GoalRules`, `GameClock`; tuning in `ShiftRules.cs`, `Menu.cs` | The only code that *changes* state. No `using Godot;` in `Core/`. |
 | **Boundary** | `scripts/Core/ICafeSession.cs` | Commands in (return `void`), state + events out. |
 | **Input & interaction** | `scripts/World/Player.cs`, `IInteractable.cs` | Turns key presses into commands. |
 | **Presentation** | `scripts/World/*`, `scripts/UI/*` | Reads state, shows it. Never stores gameplay data of its own. |
@@ -106,4 +106,6 @@ Not implemented. This is the intended path:
 | Player movement & collision | Client only | Client, position shared for display |
 | Stamina & sprinting | `StaminaRules` via `UpdateMovement`, run by the client | Client predicts with the same `StaminaRules`, server re-checks it from reported movement |
 | Bubbles, prompts, HUD, effects | Client | Client (unchanged) |
+| Day progression, goals, prestige, XP & skill points | `LocalCafeSession` + rule files | Server |
+| Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Server database; `SaveData` maps directly to a table/document per café |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available / admin endpoint |

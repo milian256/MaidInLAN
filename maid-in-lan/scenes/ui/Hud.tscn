@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_script"]
 
+
 [node name="Hud" type="CanvasLayer"]
 process_mode = 3
 script = ExtResource("1_script")
@@ -18,7 +19,7 @@ mouse_filter = 2
 
 [node name="HBox" type="HBoxContainer" parent="TopBar"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="MoneyIcon" type="TextureRect" parent="TopBar/HBox"]
 unique_name_in_owner = true
@@ -28,12 +29,35 @@ stretch_mode = 3
 
 [node name="Money" type="Label" parent="TopBar/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(30, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.84, 0.37, 1)
 text = "$0"
+custom_minimum_size = Vector2(32, 0)
+theme_override_colors/font_color = Color(1, 0.84, 0.37, 1)
 
 [node name="Spacer1" type="Control" parent="TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PrestigeIcon" type="TextureRect" parent="TopBar/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+stretch_mode = 3
+
+[node name="Prestige" type="Label" parent="TopBar/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Lv 1"
+
+[node name="PrestigeBar" type="ProgressBar" parent="TopBar/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 6)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 1.0
+show_percentage = false
+
+[node name="Spacer2" type="Control" parent="TopBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -45,7 +69,7 @@ stretch_mode = 3
 
 [node name="Satisfaction" type="ProgressBar" parent="TopBar/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 6)
+custom_minimum_size = Vector2(44, 6)
 layout_mode = 2
 size_flags_vertical = 4
 show_percentage = false
@@ -53,11 +77,11 @@ value = 70.0
 
 [node name="SatisfactionLabel" type="Label" parent="TopBar/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(22, 0)
 layout_mode = 2
 text = "70%"
+custom_minimum_size = Vector2(22, 0)
 
-[node name="Spacer2" type="Control" parent="TopBar/HBox"]
+[node name="Spacer3" type="Control" parent="TopBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -67,12 +91,12 @@ custom_minimum_size = Vector2(16, 16)
 layout_mode = 2
 stretch_mode = 3
 
-[node name="Shift" type="Label" parent="TopBar/HBox"]
+[node name="Clock" type="Label" parent="TopBar/HBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Shift 1  3:00"
+text = "Day 1 (Mon) 14:00"
 
-[node name="Spacer3" type="Control" parent="TopBar/HBox"]
+[node name="Spacer4" type="Control" parent="TopBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -84,9 +108,9 @@ stretch_mode = 3
 
 [node name="Network" type="Label" parent="TopBar/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(62, 0)
 layout_mode = 2
-text = "Network OK"
+text = "OK"
+custom_minimum_size = Vector2(30, 0)
 
 [node name="PcIcon" type="TextureRect" parent="TopBar/HBox"]
 unique_name_in_owner = true
@@ -97,33 +121,100 @@ stretch_mode = 3
 [node name="Pcs" type="Label" parent="TopBar/HBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "PCs 6/6"
+text = "6/6"
 
-[node name="RequestsPanel" type="PanelContainer" parent="."]
-unique_name_in_owner = true
-anchors_preset = 1
+[node name="RightColumn" type="VBoxContainer" parent="."]
+anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
+anchor_bottom = 1.0
 offset_left = -118.0
 offset_top = 27.0
 offset_right = -3.0
-offset_bottom = 40.0
+offset_bottom = -4.0
 grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="RequestsPanel" type="PanelContainer" parent="RightColumn"]
+unique_name_in_owner = true
+layout_mode = 2
 mouse_filter = 2
 
-[node name="VBox" type="VBoxContainer" parent="RequestsPanel"]
+[node name="VBox" type="VBoxContainer" parent="RightColumn/RequestsPanel"]
 layout_mode = 2
-theme_override_constants/separation = 1
+theme_override_constants/separation = 0
 
-[node name="Title" type="Label" parent="RequestsPanel/VBox"]
+[node name="Title" type="Label" parent="RightColumn/RequestsPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 text = "REQUESTS"
+theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 
-[node name="RequestList" type="VBoxContainer" parent="RequestsPanel/VBox"]
+[node name="RequestList" type="VBoxContainer" parent="RightColumn/RequestsPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 0
+
+[node name="GoalsPanel" type="PanelContainer" parent="RightColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="RightColumn/GoalsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="RightColumn/GoalsPanel/VBox"]
+layout_mode = 2
+text = "TODAY'S GOALS"
+theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
+
+[node name="GoalList" type="VBoxContainer" parent="RightColumn/GoalsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Spacer" type="Control" parent="RightColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="EmployeePanel" type="PanelContainer" parent="RightColumn"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="RightColumn/EmployeePanel"]
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="HBox" type="HBoxContainer" parent="RightColumn/EmployeePanel/VBox"]
+layout_mode = 2
+
+[node name="PersonIcon" type="TextureRect" parent="RightColumn/EmployeePanel/VBox/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+stretch_mode = 3
+
+[node name="Level" type="Label" parent="RightColumn/EmployeePanel/VBox/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Lv 1"
+size_flags_horizontal = 3
+
+[node name="Points" type="Label" parent="RightColumn/EmployeePanel/VBox/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
+
+[node name="XpBar" type="ProgressBar" parent="RightColumn/EmployeePanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 5)
+layout_mode = 2
+max_value = 1.0
+show_percentage = false
 
 [node name="CarryPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -173,7 +264,6 @@ text = "Message"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-
 [node name="Summary" type="Control" parent="."]
 unique_name_in_owner = true
 visible = false
@@ -191,7 +281,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.03, 0.09, 0.6)
+color = Color(0.05, 0.03, 0.09, 0.65)
 
 [node name="Center" type="CenterContainer" parent="Summary"]
 layout_mode = 1
@@ -202,25 +292,54 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Summary/Center"]
-custom_minimum_size = Vector2(200, 0)
+custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Summary/Center/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="SummaryTitle" type="Label" parent="Summary/Center/Panel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "Day 1 complete"
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 theme_override_font_sizes/font_size = 12
-text = "Shift over"
 horizontal_alignment = 1
 
-[node name="SummaryStats" type="Label" parent="Summary/Center/Panel/VBox"]
+[node name="SummaryReason" type="Label" parent="Summary/Center/Panel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Stats"
+text = ""
+modulate = Color(1, 1, 1, 0.7)
+horizontal_alignment = 1
+
+[node name="SummaryStats" type="GridContainer" parent="Summary/Center/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 10
+columns = 4
+
+[node name="SummaryGoals" type="Label" parent="Summary/Center/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+
+[node name="SummaryPrestige" type="Label" parent="Summary/Center/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+
+[node name="SkillsTitle" type="Label" parent="Summary/Center/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
+
+[node name="SkillGrid" type="GridContainer" parent="Summary/Center/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2
 
 [node name="Buttons" type="HBoxContainer" parent="Summary/Center/Panel/VBox"]
 layout_mode = 2
@@ -229,12 +348,12 @@ alignment = 1
 [node name="NextShiftButton" type="Button" parent="Summary/Center/Panel/VBox/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Next shift"
+text = "Next day"
 
 [node name="SummaryTitleButton" type="Button" parent="Summary/Center/Panel/VBox/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Title screen"
+text = "Save & quit"
 
 [node name="Pause" type="Control" parent="."]
 unique_name_in_owner = true
@@ -253,7 +372,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.03, 0.09, 0.6)
+color = Color(0.05, 0.03, 0.09, 0.65)
 
 [node name="Center" type="CenterContainer" parent="Pause"]
 layout_mode = 1
@@ -269,23 +388,19 @@ layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Pause/Center/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="Pause/Center/Panel/VBox"]
 layout_mode = 2
+text = "Paused"
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 theme_override_font_sizes/font_size = 12
-text = "Paused"
 horizontal_alignment = 1
 
 [node name="Controls" type="Label" parent="Pause/Center/Panel/VBox"]
 layout_mode = 2
+text = "WASD / arrows: walk\nShift: sprint\nE / Space: interact\nHold E: repair\nF1-F5: debug (editor only)"
 modulate = Color(1, 1, 1, 0.75)
-text = "WASD / arrows: walk
-Shift: sprint
-E / Space: interact
-Hold E: repair
-F1-F5: debug (editor only)"
 horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="Pause/Center/Panel/VBox"]
@@ -296,4 +411,4 @@ text = "Resume"
 [node name="PauseTitleButton" type="Button" parent="Pause/Center/Panel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Quit to title"
+text = "Quit (today is not saved)"

@@ -67,7 +67,7 @@ color = Color(1, 0.84, 0.37, 1)
 visible = false
 position = Vector2(0, -30)
 texture = ExtResource("4_icons")
-hframes = 15
+hframes = 18
 
 [node name="Body" type="CollisionShape2D" parent="."]
 rotation = 1.5708

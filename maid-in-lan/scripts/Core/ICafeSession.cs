@@ -38,4 +38,7 @@ public interface ICafeSession
     void PickUpOrder(int playerId);
     void ServeOrder(int playerId, int customerId);
     void RepairEquipment(int playerId, string equipmentId);
+
+    /// <summary>Spend one unspent skill point (between days, from the summary screen).</summary>
+    void SpendSkillPoint(int playerId, Skill skill);
 }

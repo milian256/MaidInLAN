@@ -82,7 +82,10 @@ public partial class ComputerStation : StaticBody2D, IInteractable
         if (equipment == null) return null;
 
         if (equipment.IsBroken)
-            return new InteractionPrompt($"Repair {DisplayName}", HoldSeconds: game.Rules.ComputerRepairSeconds);
+        {
+            float seconds = game.Rules.ComputerRepairSeconds * RepairFactor(state, player);
+            return new InteractionPrompt($"Repair {DisplayName}", HoldSeconds: seconds);
+        }
 
         var customer = state.GetCustomerAtStation(StationId);
         if (customer == null) return null;
@@ -121,6 +124,10 @@ public partial class ComputerStation : StaticBody2D, IInteractable
         if (customer?.Phase == CustomerPhase.WantsToOrder) session.TakeOrder(player.PlayerId, customer.Id);
         else if (customer?.Phase == CustomerPhase.WaitingForOrder) session.ServeOrder(player.PlayerId, customer.Id);
     }
+
+    /// <summary>The Repair attribute makes repairs faster.</summary>
+    private static float RepairFactor(CafeState state, Player player) =>
+        state.GetPlayer(player.PlayerId) is { } p ? ProgressionRules.RepairTimeFactor(p) : 1f;
 
     private static OrderState CarriedOrder(CafeState state, Player player) =>
         state.GetPlayer(player.PlayerId)?.CarriedOrderId is int id ? state.GetOrder(id) : null;

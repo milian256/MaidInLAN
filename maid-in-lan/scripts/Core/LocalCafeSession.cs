@@ -29,12 +29,22 @@ public class LocalCafeSession : ICafeSession
     private float _spawnTimer;
     private float _breakdownTimer;
 
-    public LocalCafeSession(IEnumerable<StationInfo> stations, ShiftRules rules = null, int? seed = null)
+    /// <param name="save">Progress to continue from, or null for a new game.</param>
+    public LocalCafeSession(IEnumerable<StationInfo> stations, ShiftRules rules = null, int? seed = null,
+        SaveData save = null)
     {
         _rules = rules ?? new ShiftRules();
         _rng = seed.HasValue ? new Random(seed.Value) : new Random();
 
-        State.Players.Add(new PlayerState { Id = 1, Name = "Player 1" });
+        if (save != null)
+        {
+            State.Day = save.Day;
+            State.Money = save.Money;
+            State.Prestige = save.Prestige;
+            State.Players.AddRange(save.Players);
+        }
+        if (State.GetPlayer(1) == null)
+            State.Players.Add(new PlayerState { Id = 1, Name = "Player 1" });
         foreach (var station in stations)
         {
             State.Equipment.Add(new EquipmentState
@@ -47,12 +57,23 @@ public class LocalCafeSession : ICafeSession
 
     public ShiftRules Rules => _rules;
 
+    /// <summary>The persistent part of the state, for saving at the end of a day.</summary>
+    public SaveData CreateSaveData() => new()
+    {
+        Day = State.Day,
+        Money = State.Money,
+        Prestige = State.Prestige,
+        Players = State.Players.ToList(),
+    };
+
     // ------------------------------------------------------------------ shift flow
 
     public void StartShift()
     {
         State.Phase = ShiftPhase.Running;
-        State.ShiftNumber++;
+        State.Day++;
+        State.LastDay = null;
+        State.Goals = GoalRules.CreateDailyGoals(State.Day, _rng);
         State.ShiftTimeLeft = _rules.ShiftDuration;
         State.Satisfaction = _rules.StartSatisfaction;
         State.ShiftEndReason = "";
@@ -63,13 +84,15 @@ public class LocalCafeSession : ICafeSession
         foreach (var p in State.Players)
         {
             p.CarriedOrderId = null;
+            p.MaxStamina = ProgressionRules.MaxStamina(p);
             p.Stamina = p.MaxStamina;
             p.IsSprinting = p.IsExhausted = false;
         }
 
         _spawnTimer = _rules.FirstCustomerDelay;
         _breakdownTimer = _rules.FirstBreakdownDelay;
-        Raise(new CafeEvent(CafeEventType.ShiftStarted, $"Shift {State.ShiftNumber} started - doors are open!"));
+        Raise(new CafeEvent(CafeEventType.ShiftStarted,
+            $"Day {State.Day} ({GameClock.Weekday(State.Day)}) - doors are open!"));
     }
 
     public void Update(double delta)
@@ -89,7 +112,8 @@ public class LocalCafeSession : ICafeSession
         if (_spawnTimer <= 0)
         {
             TrySpawnCustomer(null);
-            _spawnTimer = RandRange(_rules.CustomerSpawnMin, _rules.CustomerSpawnMax);
+            _spawnTimer = RandRange(_rules.CustomerSpawnMin, _rules.CustomerSpawnMax)
+                          * State.PrestigeLevel.SpawnIntervalFactor;
         }
 
         _breakdownTimer -= dt;
@@ -102,6 +126,7 @@ public class LocalCafeSession : ICafeSession
         UpdateOrders(dt);
         UpdateCustomers(dt);
         UpdateEquipment(dt);
+        UpdateGoals(endOfDay: false);
 
         if (State.Satisfaction <= 0)
             EndShift("Customers are furious - the café had to close early!");
@@ -109,9 +134,52 @@ public class LocalCafeSession : ICafeSession
 
     private void EndShift(string reason)
     {
+        if (State.Phase == ShiftPhase.Ended) return;
+        var levelBefore = State.PrestigeLevel;
+        int prestigeBefore = State.Prestige;
+
+        UpdateGoals(endOfDay: true);
+        State.Prestige = Math.Max(0, State.Prestige + PrestigeRules.DayEndGain(State));
+        var levelAfter = State.PrestigeLevel;
+
+        var report = new DayReport
+        {
+            Day = State.Day,
+            GoalsCompleted = State.Goals.Count(g => g.Status == GoalStatus.Completed),
+            GoalsTotal = State.Goals.Count,
+            GoalMoney = State.Goals.Where(g => g.Status == GoalStatus.Completed).Sum(g => g.RewardMoney),
+            PrestigeGained = State.Prestige - prestigeBefore,
+            PrestigeLevelBefore = levelBefore.Level,
+            PrestigeLevelAfter = levelAfter.Level,
+        };
+        foreach (var level in PrestigeRules.Levels.Where(l => l.Level > levelBefore.Level && l.Level <= levelAfter.Level))
+            report.Unlocked.AddRange(Menu.Items.Values.Where(m => m.RequiredPrestigeLevel == level.Level).Select(m => m.Name));
+
+        State.LastDay = report;
         State.Phase = ShiftPhase.Ended;
         State.ShiftEndReason = reason;
         Raise(new CafeEvent(CafeEventType.ShiftEnded, reason));
+    }
+
+    /// <summary>Checks daily goals and pays out rewards for newly completed ones.</summary>
+    private void UpdateGoals(bool endOfDay)
+    {
+        foreach (var goal in GoalRules.Evaluate(State, endOfDay))
+        {
+            if (goal.Status == GoalStatus.Completed)
+            {
+                // Rewards go straight to the cash register (not into "MoneyEarned", which goals count).
+                State.Money += goal.RewardMoney;
+                State.Prestige += goal.RewardPrestige;
+                Raise(new CafeEvent(CafeEventType.GoalCompleted,
+                    $"Goal done: {goal.Description}! +${goal.RewardMoney}, +{goal.RewardPrestige} prestige",
+                    Amount: goal.RewardMoney));
+            }
+            else
+            {
+                Raise(new CafeEvent(CafeEventType.GoalFailed, $"Goal failed: {goal.Description}"));
+            }
+        }
     }
 
     // ------------------------------------------------------------------ commands (player actions)
@@ -143,10 +211,11 @@ public class LocalCafeSession : ICafeSession
             PrepTimeLeft = Menu.Items[item].PrepSeconds,
         });
         customer.Phase = CustomerPhase.WaitingForOrder;
-        customer.Patience = customer.PatienceMax = _rules.DeliveryPatience;
+        customer.Patience = customer.PatienceMax = PatienceFor(customer, _rules.DeliveryPatience);
 
         Raise(new CafeEvent(CafeEventType.OrderTaken, $"{StationName(customer.StationId)} ordered {Menu.NameOf(item)}.",
             customer.StationId, customer.Id, playerId));
+        GiveXp(playerId, ProgressionRules.XpTakeOrder);
     }
 
     public void PickUpOrder(int playerId)
@@ -190,8 +259,10 @@ public class LocalCafeSession : ICafeSession
             return;
         }
 
-        int price = Menu.Items[order.Item].Price;
+        int price = PrestigeRules.PriceOf(order.Item, State.Prestige);
         int tip = State.Satisfaction >= 70 ? 2 : State.Satisfaction >= 40 ? 1 : 0;
+        tip += ProgressionRules.ServiceTipBonus(player);
+        if (customer.IsPro) tip += _rules.ProTipBonus;
         bool fast = customer.Patience > customer.PatienceMax / 2;
         Earn(price + tip);
         AddSatisfaction(_rules.ServeBonus + (fast ? _rules.FastServeBonus : 0));
@@ -208,6 +279,7 @@ public class LocalCafeSession : ICafeSession
         Raise(new CafeEvent(CafeEventType.OrderServed,
             fast ? "Served fast - they loved it!" : $"Served {Menu.NameOf(order.Item)}.",
             customer.StationId, customer.Id, playerId, price + tip));
+        GiveXp(playerId, ProgressionRules.XpServe + (fast ? ProgressionRules.XpFastServeBonus : 0));
     }
 
     public void RepairEquipment(int playerId, string equipmentId)
@@ -231,6 +303,24 @@ public class LocalCafeSession : ICafeSession
         Raise(new CafeEvent(CafeEventType.EquipmentRepaired,
             eq.Kind == EquipmentKind.Network ? "Network is back online!" : $"{eq.DisplayName} is running again.",
             eq.Id, customer?.Id, playerId));
+        GiveXp(playerId, eq.Kind == EquipmentKind.Network ? ProgressionRules.XpRebootNetwork : ProgressionRules.XpRepairPc);
+    }
+
+    public void SpendSkillPoint(int playerId, Skill skill)
+    {
+        var player = State.GetPlayer(playerId);
+        if (player == null || !ProgressionRules.TrySpend(player, skill))
+            Reject(playerId, "No skill point available for that.");
+    }
+
+    private void GiveXp(int playerId, int amount)
+    {
+        var player = State.GetPlayer(playerId);
+        if (player == null) return;
+        int levels = ProgressionRules.AddXp(player, amount);
+        if (levels > 0)
+            Raise(new CafeEvent(CafeEventType.LevelUp,
+                $"Level up! You are now level {player.Level} - spend your point after the shift.", PlayerId: playerId));
     }
 
     // ------------------------------------------------------------------ simulation
@@ -313,10 +403,10 @@ public class LocalCafeSession : ICafeSession
 
     private void StartWantingToOrder(CustomerState c)
     {
-        var items = Menu.Items.Keys.ToArray();
-        c.WantedItem = items[_rng.Next(items.Length)];
+        var items = Menu.AvailableAt(State.PrestigeLevel.Level);
+        c.WantedItem = items[_rng.Next(items.Count)];
         c.Phase = CustomerPhase.WantsToOrder;
-        c.Patience = c.PatienceMax = _rules.OrderPatience;
+        c.Patience = c.PatienceMax = PatienceFor(c, _rules.OrderPatience);
         Raise(new CafeEvent(CafeEventType.CustomerWantsToOrder, $"{StationName(c.StationId)} wants to order!",
             c.StationId, c.Id));
     }
@@ -330,16 +420,19 @@ public class LocalCafeSession : ICafeSession
         if (free.Count == 0) return false;
 
         var station = free[_rng.Next(free.Count)];
+        bool isPro = _rng.NextDouble() < State.PrestigeLevel.ProCustomerChance;
         var c = new CustomerState
         {
             Id = _nextCustomerId++,
             StationId = station.Id,
-            Look = _rng.Next(4),
+            IsPro = isPro,
+            Look = isPro ? 4 : _rng.Next(4), // row 4 of customers.png is the black-and-gold pro look
             Phase = CustomerPhase.Arriving,
             PhaseTimeLeft = _rules.WalkTime,
         };
         State.Customers.Add(c);
-        Raise(new CafeEvent(CafeEventType.CustomerArrived, "A customer arrived.", station.Id, c.Id));
+        Raise(new CafeEvent(CafeEventType.CustomerArrived,
+            isPro ? "A pro gamer arrived - impatient, but big tips!" : "A customer arrived.", station.Id, c.Id));
         return true;
     }
 
@@ -367,7 +460,7 @@ public class LocalCafeSession : ICafeSession
         eq.BrokenFor = 0;
         var customer = eq.Kind == EquipmentKind.Computer ? State.GetCustomerAtStation(eq.Id) : null;
         if (customer != null)
-            customer.Patience = customer.PatienceMax = _rules.RepairPatience;
+            customer.Patience = customer.PatienceMax = PatienceFor(customer, _rules.RepairPatience);
 
         string msg = eq.Kind == EquipmentKind.Network
             ? "The router crashed - the whole café is lagging!"
@@ -426,9 +519,16 @@ public class LocalCafeSession : ICafeSession
 
     public void DebugEndShift() => EndShift("Shift ended early (debug).");
 
+    public void DebugGrantXp(int playerId, int amount) => GiveXp(playerId, amount);
+
+    public void DebugAddPrestige(int amount) => State.Prestige += amount;
+
     // ------------------------------------------------------------------ helpers
 
     private bool IsRunning() => State.Phase == ShiftPhase.Running;
+
+    private float PatienceFor(CustomerState c, float basePatience) =>
+        basePatience * (c.IsPro ? _rules.ProPatienceFactor : 1f);
 
     private void Earn(int amount)
     {

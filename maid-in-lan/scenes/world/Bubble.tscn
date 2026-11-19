@@ -14,7 +14,7 @@ texture = ExtResource("2_bubble")
 [node name="Icon" type="Sprite2D" parent="."]
 position = Vector2(0, -2)
 texture = ExtResource("3_icons")
-hframes = 15
+hframes = 18
 frame = 3
 
 [node name="Patience" type="Node2D" parent="."]

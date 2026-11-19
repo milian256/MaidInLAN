@@ -50,7 +50,9 @@ public partial class NetworkRack : StaticBody2D, IInteractable
         var game = GameManager.Instance;
         var equipment = game?.Session?.State.GetEquipment(EquipmentId);
         if (equipment == null || !equipment.IsBroken) return null;
-        return new InteractionPrompt("Reboot router", HoldSeconds: game.Rules.NetworkRepairSeconds);
+        var me = game.Session.State.GetPlayer(player.PlayerId);
+        float factor = me != null ? ProgressionRules.RepairTimeFactor(me) : 1f; // Repair attribute
+        return new InteractionPrompt("Reboot router", HoldSeconds: game.Rules.NetworkRepairSeconds * factor);
     }
 
     public void Interact(Player player) =>

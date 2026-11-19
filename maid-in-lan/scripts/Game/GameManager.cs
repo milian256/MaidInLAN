@@ -23,6 +23,12 @@ public partial class GameManager : Node
     /// <summary>0 = different every time. Set a number to replay the same shift (useful when debugging).</summary>
     [Export] public int RandomSeed { get; set; }
 
+    /// <summary>Save progress at the end of each day. The smoke test turns this off.</summary>
+    [Export] public bool AutoSave { get; set; } = true;
+
+    /// <summary>Set by the title screen before Main is loaded: the save to continue, or null for a new game.</summary>
+    public static SaveData SaveToLoad { get; set; }
+
     public ShiftRules Rules { get; } = new();
     public ICafeSession Session { get; private set; }
     public LocalCafeSession LocalSession => Session as LocalCafeSession;
@@ -46,11 +52,13 @@ public partial class GameManager : Node
             .Select(s => new StationInfo(s.StationId, s.DisplayName))
             .ToList();
 
-        Session = new LocalCafeSession(stations, Rules, RandomSeed == 0 ? null : RandomSeed);
+        Session = new LocalCafeSession(stations, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
+        SaveToLoad = null;
         Session.EventRaised += e =>
         {
             // Handy when debugging: every café event appears in Godot's Output panel.
             if (OS.IsDebugBuild()) GD.Print($"[cafe] {e.Type}: {e.Message}");
+            if (e.Type == CafeEventType.ShiftEnded) SaveProgress();
             CafeEventRaised?.Invoke(e);
         };
         Session.StartShift();
@@ -58,10 +66,22 @@ public partial class GameManager : Node
 
     public override void _Process(double delta) => Session?.Update(delta);
 
-    public void StartNextShift() => Session.StartShift();
+    public void StartNextShift()
+    {
+        SaveProgress(); // skill points may have been spent on the summary screen
+        Session.StartShift();
+    }
+
+    /// <summary>Saves between days. A day that is still running is never saved (quitting mid-day loses it).</summary>
+    public void SaveProgress()
+    {
+        if (AutoSave && LocalSession != null && Session.State.Phase == ShiftPhase.Ended)
+            SaveSystem.Save(LocalSession.CreateSaveData());
+    }
 
     public void GoToTitle()
     {
+        SaveProgress();
         GetTree().Paused = false;
         GetTree().ChangeSceneToFile("res://scenes/main/TitleScreen.tscn");
     }

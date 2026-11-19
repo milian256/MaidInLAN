@@ -25,12 +25,18 @@ public enum EquipmentKind { Computer, Network }
 public class CafeState
 {
     public ShiftPhase Phase { get; set; } = ShiftPhase.NotStarted;
-    public int ShiftNumber { get; set; }
+    /// <summary>The current day (one shift per day). 0 before the first day starts.</summary>
+    public int Day { get; set; }
     public float ShiftTimeLeft { get; set; }
     public int Money { get; set; }
     /// <summary>0..100</summary>
     public float Satisfaction { get; set; }
     public string ShiftEndReason { get; set; } = "";
+    /// <summary>Long-term café reputation points (see PrestigeRules).</summary>
+    public int Prestige { get; set; }
+    public List<GoalState> Goals { get; set; } = new();
+    /// <summary>Results of the day that just ended (null while a day is running).</summary>
+    public DayReport LastDay { get; set; }
 
     public List<PlayerState> Players { get; set; } = new();
     public List<EquipmentState> Equipment { get; set; } = new();
@@ -48,6 +54,7 @@ public class CafeState
     public OrderState GetOrderForCustomer(int customerId) => Orders.FirstOrDefault(o => o.CustomerId == customerId);
 
     public bool IsNetworkDown => Equipment.Any(e => e.Kind == EquipmentKind.Network && e.IsBroken);
+    public PrestigeLevel PrestigeLevel => PrestigeRules.LevelFor(Prestige);
 }
 
 public class PlayerState
@@ -65,6 +72,15 @@ public class PlayerState
     public bool IsExhausted { get; set; }
     /// <summary>Short pause after sprinting before stamina starts refilling.</summary>
     public float StaminaRegenDelayLeft { get; set; }
+
+    // Progression (see ProgressionRules) - saved between days
+    public int Level { get; set; } = 1;
+    public int Xp { get; set; }
+    public int UnspentPoints { get; set; }
+    public int SpeedPoints { get; set; }
+    public int RepairPoints { get; set; }
+    public int ServicePoints { get; set; }
+    public int StaminaPoints { get; set; }
 }
 
 public class EquipmentState
@@ -91,6 +107,8 @@ public class CustomerState
     public MenuItem? WantedItem { get; set; }
     public int OrdersReceived { get; set; }
     public bool LeftAngry { get; set; }
+    /// <summary>"Pro gamers" have less patience but tip better. They appear at higher prestige.</summary>
+    public bool IsPro { get; set; }
 }
 
 public class OrderState
@@ -102,6 +120,19 @@ public class OrderState
     public OrderStatus Status { get; set; }
     public float PrepTimeLeft { get; set; }
     public int? CarriedByPlayerId { get; set; }
+}
+
+public class DayReport
+{
+    public int Day { get; set; }
+    public int GoalsCompleted { get; set; }
+    public int GoalsTotal { get; set; }
+    public int GoalMoney { get; set; }
+    /// <summary>Total prestige change of the day, goal rewards included.</summary>
+    public int PrestigeGained { get; set; }
+    public int PrestigeLevelBefore { get; set; }
+    public int PrestigeLevelAfter { get; set; }
+    public List<string> Unlocked { get; set; } = new();
 }
 
 public class ShiftStats

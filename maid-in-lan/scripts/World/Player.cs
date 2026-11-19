@@ -73,7 +73,10 @@ public partial class Player : CharacterBody2D
             session.UpdateMovement(PlayerId, isMoving, Input.IsActionPressed("sprint"), delta);
         bool sprinting = session?.State.GetPlayer(PlayerId)?.IsSprinting == true;
 
-        float speed = Speed * (sprinting ? GameManager.Instance.Rules.SprintSpeedMultiplier : 1f);
+        var me = session?.State.GetPlayer(PlayerId);
+        float speed = Speed
+                      * (me != null ? ProgressionRules.SpeedMultiplier(me) : 1f)       // Speed attribute
+                      * (sprinting ? GameManager.Instance.Rules.SprintSpeedMultiplier : 1f);
         Velocity = input * speed;
         MoveAndSlide();
 

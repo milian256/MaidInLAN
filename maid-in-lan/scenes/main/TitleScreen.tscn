@@ -59,12 +59,20 @@ layout_mode = 2
 text = "Keep the LAN café running: serve snacks, fix PCs, keep gamers happy."
 horizontal_alignment = 1
 
+[node name="ContinueButton" type="Button" parent="Center/VBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Continue"
+
 [node name="StartButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(110, 0)
 layout_mode = 2
 size_flags_horizontal = 4
-text = "Start shift"
+text = "New game"
 
 [node name="QuitButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
@@ -76,6 +84,6 @@ text = "Quit"
 [node name="Note" type="Label" parent="Center/VBox"]
 modulate = Color(1, 1, 1, 0.55)
 layout_mode = 2
-theme_override_font_sizes/font_size = 6
+theme_override_font_sizes/font_size = 8
 text = "WASD walk  ·  Shift sprint  ·  E interact  ·  hold E repair  ·  Esc pause\nPrototype - single player, local simulation (no server yet)"
 horizontal_alignment = 1

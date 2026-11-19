@@ -36,6 +36,7 @@ public partial class SmokeTest : Node
         main.Rules.FirstCustomerDelay = 9999;
         main.Rules.FirstBreakdownDelay = 9999;
         main.RandomSeed = 1;
+        main.AutoSave = false; // never overwrite the real save file
         AddChild(main);
         _game = main;
         _cafe = main.GetNode<Node2D>("Cafe");
@@ -144,6 +145,8 @@ public partial class SmokeTest : Node
             Check(state.Money > moneyBefore, $"serving earns money ({moneyBefore} -> {state.Money})");
             Check(state.Stats.OrdersServed == 1, "orders served = 1");
             Check(state.GetPlayer(1).CarriedOrderId == null, "hands are free again");
+            Check(me.Xp > 0 || me.Level > 1, $"taking and serving orders gives XP ({me.Xp} XP)");
+            Check(state.Goals.Count == GoalRules.GoalsPerDay, "the day has its daily goals");
 
             // --- PC repair (hold interact)
             session.DebugBreak("pc1");
@@ -166,14 +169,42 @@ public partial class SmokeTest : Node
             await Hold("interact", _game.Rules.NetworkRepairSeconds + 0.4f);
             Check(!state.IsNetworkDown, "rebooting fixes the network");
 
-            // --- end of shift summary
+            // --- XP, levels and skill points
+            session.DebugGrantXp(1, 300);
+            Check(me.Level > 1 && me.UnspentPoints > 0, $"XP levels the employee up (Lv {me.Level}, {me.UnspentPoints} points)");
+            float staminaBefore = me.MaxStamina;
+            session.SpendSkillPoint(1, Skill.Stamina);
+            Check(me.StaminaPoints == 1 && me.MaxStamina > staminaBefore, "a Stamina point raises max stamina");
+
+            // --- prestige unlocks
+            Check(!Menu.AvailableAt(state.PrestigeLevel.Level).Contains(MenuItem.Noodles), "noodles are locked at the start");
+            session.DebugAddPrestige(120);
+            Check(state.PrestigeLevel.Level == 3 && Menu.AvailableAt(3).Contains(MenuItem.Noodles),
+                $"prestige {state.Prestige} reaches level 3 and unlocks noodles");
+
+            // --- end of day: goals decided, report, summary
             session.DebugEndShift();
             await Frames(3);
-            Check(_game.GetNode<Control>("Hud/Summary").Visible, "shift summary is shown");
+            Check(state.LastDay != null && state.Goals.All(g => g.Status != GoalStatus.Active),
+                "end of day decides every goal and writes a day report");
+            Check(_game.GetNode<Control>("Hud/Summary").Visible, "day summary is shown");
+            Check(_game.GetNode<GridContainer>("Hud/Summary/Center/Panel/VBox/SkillGrid").GetChildCount() == 4,
+                "summary offers the four skills");
             await Screenshot("07_summary");
+
+            // --- save & load (in memory: the real save file is not touched)
+            var json = SaveSerializer.ToJson(session.CreateSaveData());
+            var loaded = new LocalCafeSession(new[] { new StationInfo("pc1", "PC 1") }, null, 1, SaveSerializer.FromJson(json));
+            var loadedMe = loaded.State.GetPlayer(1);
+            Check(loaded.State.Day == state.Day && loaded.State.Money == state.Money &&
+                  loaded.State.Prestige == state.Prestige && loadedMe.Level == me.Level && loadedMe.StaminaPoints == 1,
+                "save/load round trip keeps day, money, prestige, level and skills");
+            loaded.StartShift();
+            Check(loaded.State.Day == state.Day + 1, "continuing a save starts the next day");
+
             _game.StartNextShift();
             await Frames(3);
-            Check(state.Phase == ShiftPhase.Running && state.ShiftNumber == 2, "next shift starts");
+            Check(state.Phase == ShiftPhase.Running && state.Day == 2, "the next day starts");
         }
         catch (Exception e)
         {

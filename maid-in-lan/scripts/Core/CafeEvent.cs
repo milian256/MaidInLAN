@@ -14,6 +14,9 @@ public enum CafeEventType
     EquipmentRepaired,
     CustomerLeftHappy,
     CustomerLeftAngry,
+    GoalCompleted,
+    GoalFailed,
+    LevelUp,
     ActionRejected, // a command was not allowed (e.g. "hands are full")
 }
 
