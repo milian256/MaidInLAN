@@ -57,6 +57,16 @@ referenced by both the Godot project and the ASP.NET Core server, so the rules e
   require holding the key (`HoldSeconds`).
 - **Customers** walk an L-shaped route: door → straight down → along the aisle → chair
   (`CustomerView.RouteFromDoor`). Keep the door column and aisles free when you change the layout.
+- **AI employees** (`Core/StaffAi.cs`, shown by `World/StaffView.cs`): every hired employee is also an
+  *actor* with a `PlayerState`, and does its work by calling the **same commands** a human player uses
+  (`TakeOrder`, `PickUpOrder`, `ServeOrder`, `RepairEquipment`). Each frame an employee is *Idle* (pick the
+  most urgent unclaimed task for its role), *Walking* (follow a path) or *Working* (wait, then send the
+  command). A task is claimed by the employee doing it so two employees never do the same job; if a human
+  finishes it first, the employee drops it and picks something else.
+- **Pathfinding** (`Core/NavGrid.cs`): `CafeWorld.BuildLayout()` turns the level into a 16 px grid
+  (floor tiles minus furniture footprints) plus named spots (door, counter, each PC's service point, idle
+  spots), passed to the session as a `CafeLayout`. A* finds a path, then "string pulling" removes
+  unnecessary waypoints so employees walk straight across open floor. Plain C#, so the server can reuse it.
 - **Scene instancing**: `ComputerStation.tscn` is reused six times with different exported `StationId`
   / `DisplayName`. `Prop.tscn` is reused for all decoration (sprite frame and footprint differ).
   `Counter` and `NetworkRack` have a `ServicePoint` marker (where an employee stands).
@@ -107,5 +117,8 @@ Not implemented. This is the intended path:
 | Stamina & sprinting | `StaminaRules` via `UpdateMovement`, run by the client | Client predicts with the same `StaminaRules`, server re-checks it from reported movement |
 | Bubbles, prompts, HUD, effects | Client | Client (unchanged) |
 | Day progression, goals, prestige, XP & skill points | `LocalCafeSession` + rule files | Server |
+| AI employees (decisions, movement, work) | `StaffAi` inside `LocalCafeSession` | Server runs `StaffAi`; clients only draw `StaffState.Position` |
+| Hiring, firing, wages | `HireStaff` / `FireStaff` commands, wages at day end | Server |
+| Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Server loads the same `CafeLayout` (e.g. exported to JSON once) |
 | Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Server database; `SaveData` maps directly to a table/document per café |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available / admin endpoint |

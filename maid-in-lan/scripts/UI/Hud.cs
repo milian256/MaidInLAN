@@ -35,6 +35,7 @@ public partial class Hud : CanvasLayer
     private Label _summaryTitle, _summaryReason, _summaryGoals, _summaryPrestige, _skillsTitle;
     private GridContainer _summaryStats;
     private readonly Dictionary<Skill, Button> _skillButtons = new();
+    private StaffPanel _staffPanel;
 
     private readonly List<IconRow> _requestRows = new();
     private readonly List<IconRow> _goalRows = new();
@@ -87,6 +88,21 @@ public partial class Hud : CanvasLayer
         GetNode<Button>("%SummaryTitleButton").Pressed += () => GameManager.Instance.GoToTitle();
         GetNode<Button>("%ResumeButton").Pressed += () => SetPaused(false);
         GetNode<Button>("%PauseTitleButton").Pressed += () => GameManager.Instance.GoToTitle();
+
+        // The staff screen temporarily replaces the summary.
+        _staffPanel = GetNode<StaffPanel>("%StaffPanel");
+        GetNode<Button>("%StaffButton").Pressed += () =>
+        {
+            _summary.Visible = false;
+            _staffPanel.Open();
+        };
+        _staffPanel.Closed += () =>
+        {
+            var game = GameManager.Instance;
+            _summary.Visible = true;
+            RefreshSummary(game.Session.State, game.Session.State.GetPlayer(game.LocalPlayerId));
+            GetNode<Button>("%StaffButton").GrabFocus();
+        };
         CreateSkillButtons();
 
         for (int i = 0; i < MaxRequestRows; i++) _requestRows.Add(CreateRow(_requestList, withBar: true));
@@ -149,6 +165,7 @@ public partial class Hud : CanvasLayer
     private void UpdateTopBar(CafeState state, ShiftRules rules)
     {
         _money.Text = $"${state.Money}";
+        _money.Modulate = state.Money < 0 ? new Color("ff4d5e") : Colors.White; // in debt
         _prestige.Text = $"Lv {state.PrestigeLevel.Level}";
         _prestigeBar.Value = PrestigeRules.Progress01(state.Prestige);
         _prestigeBar.TooltipText = state.PrestigeLevel.Name;
@@ -294,7 +311,9 @@ public partial class Hud : CanvasLayer
         if (report != null)
         {
             _summaryGoals.Text = $"Goals: {report.GoalsCompleted}/{report.GoalsTotal} done" +
-                                 (report.GoalMoney > 0 ? $"  (+${report.GoalMoney} bonus)" : "");
+                                 (report.GoalMoney > 0 ? $"  (+${report.GoalMoney} bonus)" : "") +
+                                 (report.WagesPaid > 0 ? $"    Wages: -${report.WagesPaid}" : "") +
+                                 $"    Cash: ${state.Money}";
             var level = state.PrestigeLevel;
             var next = PrestigeRules.NextLevel(level);
             string sign = report.PrestigeGained >= 0 ? "+" : "";

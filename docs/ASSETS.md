@@ -22,7 +22,7 @@ frame size and frame order and overwrite the PNG (then stop running the generato
 | `objects/counter.png` | 16×32 | plain, coffee machine, soda, snacks | bottom centre |
 | `objects/rack.png` | 16×40 | rack A, rack B, router A, router B, router broken | bottom centre |
 | `objects/decor.png` | 32×40 | beanbag purple, beanbag orange, table, plant, vending machine | bottom centre |
-| `characters/employee.png` | 16×24 | columns: front, back, side (looks right) · rows: player 1, player 2 | (8, 23) feet |
+| `characters/employee.png` | 16×24 | columns: front, back, side (looks right) · rows: player 1, player 2, hired server, hired technician | (8, 23) feet |
 | `characters/customers.png` | 16×24 | columns: front, back, side, sitting from behind · rows: 4 looks + "pro gamer" (row 4) | (8, 23) feet |
 | `ui/icons.png` | 16×16 | order defined in `scripts/World/Icons.cs` (`IconId`); every Sprite2D using it has `hframes = 18` | centre |
 

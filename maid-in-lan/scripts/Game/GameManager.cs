@@ -52,8 +52,11 @@ public partial class GameManager : Node
             .Select(s => new StationInfo(s.StationId, s.DisplayName))
             .ToList();
 
-        Session = new LocalCafeSession(stations, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
+        var local = new LocalCafeSession(stations, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
         SaveToLoad = null;
+        // The level tells the rules where everything is (needed by the AI employees).
+        local.Layout = GetNode<CafeWorld>("Cafe").BuildLayout();
+        Session = local;
         Session.EventRaised += e =>
         {
             // Handy when debugging: every café event appears in Godot's Output panel.
@@ -75,7 +78,9 @@ public partial class GameManager : Node
     /// <summary>Saves between days. A day that is still running is never saved (quitting mid-day loses it).</summary>
     public void SaveProgress()
     {
-        if (AutoSave && LocalSession != null && Session.State.Phase == ShiftPhase.Ended)
+        // Headless runs are automated tests - they must never overwrite a real player's save.
+        bool headless = DisplayServer.GetName() == "headless";
+        if (AutoSave && !headless && LocalSession != null && Session.State.Phase == ShiftPhase.Ended)
             SaveSystem.Save(LocalSession.CreateSaveData());
     }
 

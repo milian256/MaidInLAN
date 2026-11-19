@@ -17,6 +17,8 @@ public enum CafeEventType
     GoalCompleted,
     GoalFailed,
     LevelUp,
+    StaffHired,
+    StaffFired,
     ActionRejected, // a command was not allowed (e.g. "hands are full")
 }
 

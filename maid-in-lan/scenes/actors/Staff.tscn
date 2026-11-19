@@ -1,0 +1,56 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/World/StaffView.cs" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/characters/shadow.png" id="2_shadow"]
+[ext_resource type="Texture2D" path="res://art/characters/employee.png" id="3_employee"]
+[ext_resource type="Texture2D" path="res://art/ui/icons.png" id="4_icons"]
+
+[node name="Staff" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+texture = ExtResource("2_shadow")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("3_employee")
+centered = false
+offset = Vector2(-8, -23)
+hframes = 3
+vframes = 4
+frame = 6
+
+[node name="CarryIcon" type="Sprite2D" parent="."]
+visible = false
+z_index = 5
+position = Vector2(0, -30)
+texture = ExtResource("4_icons")
+hframes = 18
+
+[node name="WorkBar" type="Node2D" parent="."]
+visible = false
+z_index = 5
+position = Vector2(-8, -28)
+
+[node name="Back" type="ColorRect" parent="WorkBar"]
+offset_right = 16.0
+offset_bottom = 2.0
+mouse_filter = 2
+color = Color(0.11, 0.08, 0.15, 1)
+
+[node name="Fill" type="ColorRect" parent="WorkBar"]
+offset_right = 16.0
+offset_bottom = 2.0
+mouse_filter = 2
+color = Color(0.3, 0.9, 1, 1)
+
+[node name="Name" type="Label" parent="."]
+modulate = Color(1, 1, 1, 0.8)
+z_index = 5
+offset_left = -20.0
+offset_top = 1.0
+offset_right = 20.0
+offset_bottom = 9.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 6
+text = "Name"
+horizontal_alignment = 1

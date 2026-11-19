@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/World/CafeWorld.cs" id="1_script"]
 [ext_resource type="TileSet" path="res://art/tiles/floor_tileset.tres" id="2_floor"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/actors/Player.tscn" id="8_player"]
 [ext_resource type="PackedScene" path="res://scenes/actors/Customer.tscn" id="9_customer"]
 [ext_resource type="Texture2D" path="res://art/objects/rack.png" id="10_racktex"]
+[ext_resource type="PackedScene" path="res://scenes/actors/Staff.tscn" id="11_staff"]
 
 [sub_resource type="Gradient" id="light_gradient"]
 offsets = PackedFloat32Array(0, 1)
@@ -26,6 +27,7 @@ fill_to = Vector2(0.5, 0)
 [node name="Cafe" type="Node2D"]
 script = ExtResource("1_script")
 CustomerScene = ExtResource("9_customer")
+StaffScene = ExtResource("11_staff")
 
 [node name="CanvasModulate" type="CanvasModulate" parent="."]
 color = Color(0.86, 0.82, 0.95, 1)
@@ -168,6 +170,14 @@ z_index = 10
 
 [node name="Entrance" type="Marker2D" parent="."]
 position = Vector2(160, 4)
+
+[node name="StaffIdle" type="Node2D" parent="."]
+
+[node name="Server" type="Marker2D" parent="StaffIdle"]
+position = Vector2(216, 48)
+
+[node name="Technician" type="Marker2D" parent="StaffIdle"]
+position = Vector2(296, 52)
 
 [node name="Lights" type="Node2D" parent="."]
 

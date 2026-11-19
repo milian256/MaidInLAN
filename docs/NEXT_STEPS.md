@@ -10,6 +10,11 @@
 - **Distance is not validated in the rules**: the client only lets you interact when close, but
   `LocalCafeSession` itself trusts the command (the server should check).
 - **No sound or music** yet.
+- **AI employees walk through the player and each other** (they have no physics body); the player can
+  also block nothing. Fine for now; collision avoidance would be the next step.
+- **Staff balancing is rough**: in the soak test two employees keep satisfaction near 100% on their own.
+  Tune `StaffRules` (wages, work times) and `ShiftRules` (satisfaction gains) together.
+- Staff earn XP (they are actors) but nothing uses it yet - a natural hook for staff levels.
 - **Art is generated placeholder art** (consistent, but simple). Animations are code-driven (walk hop,
   blinking screens/LEDs); there are no sprite animations.
 - The window can be resized; at non-integer scales (not 3× / 4×) pixels become slightly uneven.

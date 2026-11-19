@@ -26,6 +26,7 @@ cd maid-in-lan
 dotnet build                                   # compile C# (Godot also does this on F5)
 godot --path .                                 # run the game
 godot --headless --path . res://scenes/dev/SmokeTest.tscn   # automated play-through, exit code 0 = pass
+godot --headless --path . --fixed-fps 60 res://scenes/dev/SmokeTest.tscn -- --soak   # + a full day run by staff only
 ```
 
 (`godot` = your Godot .NET executable, e.g. `Godot_v4.7.2-stable_mono_linux.x86_64`.)
@@ -57,6 +58,11 @@ godot --headless --path . res://scenes/dev/SmokeTest.tscn   # automated play-thr
 - **Employee level:** you earn XP for taking orders, serving and repairing. Each level gives a skill point
   to spend on the end-of-day screen: Speed, Repair, Service (tips) or Stamina.
 - Quitting in the middle of a day does not save that day.
+
+**Staff** (end-of-day screen → *Staff*): hire up to 3 AI employees from the day's applicants.
+**Servers** (maroon uniform) take orders, fetch them from the counter and serve them; **technicians** (blue)
+repair PCs and reboot the router. Each has a walking speed, a work skill and a daily wage that is paid at
+closing time; cash can go negative if you hire too many.
 
 **Debug keys** (only when run from the editor / debug builds): F1 spawn customer · F2 break a busy PC ·
 F3 crash router · F4 make a customer order now · F5 end the day. All café events are printed to the Output panel.

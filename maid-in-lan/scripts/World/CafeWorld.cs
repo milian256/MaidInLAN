@@ -13,12 +13,17 @@ namespace MaidInLAN.World;
 public partial class CafeWorld : Node2D
 {
     [Export] public PackedScene CustomerScene { get; set; }
+    [Export] public PackedScene StaffScene { get; set; }
+
+    /// <summary>Size of one floor tile; also the cell size of the AI's walking grid.</summary>
+    private const float CellSize = 16f;
 
     private Node2D _entities;
     private Node2D _effects;
     private Marker2D _entrance;
     private readonly Dictionary<string, Node2D> _equipmentNodes = new();
     private readonly Dictionary<int, CustomerView> _customers = new();
+    private readonly Dictionary<int, StaffView> _staffViews = new();
 
     public override void _Ready()
     {
@@ -48,7 +53,83 @@ public partial class CafeWorld : Node2D
             GameManager.Instance.CafeEventRaised -= OnCafeEvent;
     }
 
-    public override void _Process(double delta) => SyncCustomers();
+    public override void _Process(double delta)
+    {
+        SyncCustomers();
+        SyncStaff();
+    }
+
+    /// <summary>Create a StaffView for each hired employee; views remove themselves when fired.</summary>
+    private void SyncStaff()
+    {
+        var state = GameManager.Instance?.Session?.State;
+        if (state == null || StaffScene == null) return;
+        foreach (var staff in state.Staff)
+        {
+            if (_staffViews.ContainsKey(staff.Id)) continue;
+            var view = StaffScene.Instantiate<StaffView>();
+            view.StaffId = staff.Id;
+            _entities.AddChild(view);
+            _staffViews[staff.Id] = view;
+            int id = staff.Id;
+            view.TreeExiting += () => _staffViews.Remove(id);
+        }
+    }
+
+    // ------------------------------------------------------------------ layout for the AI
+
+    /// <summary>
+    /// Describes the level to the game rules: which floor cells are walkable (floor tiles that no
+    /// furniture footprint covers) and where the important spots are. Called once by GameManager.
+    /// </summary>
+    public CafeLayout BuildLayout()
+    {
+        var floor = GetNode<TileMapLayer>("Floor");
+        var used = floor.GetUsedRect();
+        var grid = new NavGrid(used.End.X, used.End.Y, CellSize);
+
+        // All furniture footprints in world coordinates.
+        var footprints = new List<Vector2[]>();
+        foreach (var body in _entities.GetChildren().OfType<StaticBody2D>())
+        foreach (var shape in body.GetChildren().OfType<CollisionPolygon2D>())
+            footprints.Add(shape.Polygon.Select(p => shape.GlobalTransform * p).ToArray());
+
+        for (int y = 0; y < grid.Height; y++)
+        for (int x = 0; x < grid.Width; x++)
+        {
+            bool hasFloor = floor.GetCellSourceId(new Vector2I(x, y)) != -1;
+            grid.SetBlocked(x, y, !hasFloor || CellTouchesFurniture(x, y, footprints));
+        }
+
+        var layout = new CafeLayout
+        {
+            Grid = grid,
+            Door = ToPoint(_entrance.GlobalPosition),
+            CounterPoint = ToPoint(_entities.GetNode<Counter>("Counter").ServicePosition),
+        };
+        foreach (var station in _entities.GetChildren().OfType<ComputerStation>())
+            layout.ServicePoints[station.StationId] = ToPoint(station.ApproachPosition);
+        foreach (var rack in _entities.GetChildren().OfType<NetworkRack>())
+            layout.ServicePoints[rack.EquipmentId] = ToPoint(rack.ServicePosition);
+        layout.IdlePoints[StaffRole.Server] = ToPoint(GetNode<Marker2D>("StaffIdle/Server").GlobalPosition);
+        layout.IdlePoints[StaffRole.Technician] = ToPoint(GetNode<Marker2D>("StaffIdle/Technician").GlobalPosition);
+        return layout;
+    }
+
+    /// <summary>A cell counts as blocked if its centre or any point near its corners lies in a footprint.</summary>
+    private static bool CellTouchesFurniture(int x, int y, List<Vector2[]> footprints)
+    {
+        var center = new Vector2((x + 0.5f) * CellSize, (y + 0.5f) * CellSize);
+        const float inset = 5f;
+        Vector2[] samples =
+        {
+            center, center + new Vector2(-inset, -inset), center + new Vector2(inset, -inset),
+            center + new Vector2(-inset, inset), center + new Vector2(inset, inset),
+        };
+        return footprints.Any(poly => samples.Any(s => Geometry2D.IsPointInPolygon(s, poly)));
+    }
+
+    private static Point2 ToPoint(Vector2 v) => new(v.X, v.Y);
 
     /// <summary>Create a CustomerView for every customer in the state that doesn't have one yet.</summary>
     private void SyncCustomers()

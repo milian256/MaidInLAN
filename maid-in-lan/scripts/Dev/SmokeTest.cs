@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
+using MaidInLAN.UI;
 using MaidInLAN.World;
 
 namespace MaidInLAN.Dev;
@@ -16,6 +18,8 @@ namespace MaidInLAN.Dev;
 /// Run with a window and save screenshots to a folder:
 ///   godot --path maid-in-lan res://scenes/dev/SmokeTest.tscn -- --screenshots=/tmp/shots
 ///
+/// Add "-- --soak" to finish with a full random day run by the hired staff alone (prints the result).
+///
 /// Exit code 0 = all checks passed.
 /// </summary>
 public partial class SmokeTest : Node
@@ -24,12 +28,16 @@ public partial class SmokeTest : Node
     private Player _player;
     private Node2D _cafe;
     private string _shotDir;
+    private bool _soak;
     private int _failures;
 
     public override void _Ready()
     {
         foreach (var arg in OS.GetCmdlineUserArgs())
+        {
             if (arg.StartsWith("--screenshots=")) _shotDir = arg.Substring("--screenshots=".Length);
+            if (arg == "--soak") _soak = true;
+        }
 
         var main = GD.Load<PackedScene>("res://scenes/main/Main.tscn").Instantiate<GameManager>();
         // No random customers/breakdowns - the test creates them itself.
@@ -202,9 +210,53 @@ public partial class SmokeTest : Node
             loaded.StartShift();
             Check(loaded.State.Day == state.Day + 1, "continuing a save starts the next day");
 
+            // --- pathfinding on the real level
+            var layout = session.Layout;
+            Check(layout?.Grid != null, $"the level produced a walking grid ({layout?.Grid?.Width}x{layout?.Grid?.Height})");
+            var deskCell = layout.Grid.CellOf(new Point2(pc1.GlobalPosition.X, pc1.GlobalPosition.Y - 6));
+            Check(!layout.Grid.IsWalkable(deskCell.X, deskCell.Y), "desk cells are blocked on the grid");
+            var path = Pathfinder.FindPath(layout.Grid, layout.Door, layout.ServicePoints["pc4"]);
+            Check(path != null && PathIsClear(layout.Grid, layout.Door, path),
+                $"a clear path leads from the door to PC 4 ({path?.Count ?? 0} waypoints)");
+
+            // --- hiring between days
+            int serverCandidate = state.Candidates.First(c => c.Role == StaffRole.Server).Id;
+            int techCandidate = state.Candidates.First(c => c.Role == StaffRole.Technician).Id;
+            session.HireStaff(serverCandidate);
+            session.HireStaff(techCandidate);
+            Check(state.Staff.Count == 2 && state.Staff.All(st => state.GetPlayer(st.Id) != null),
+                "hired a server and a technician (each is also an actor)");
+            var staffPanel = _game.GetNode<StaffPanel>("Hud/StaffPanel");
+            staffPanel.Open();
+            await Frames(3);
+            await Screenshot("08_staff_panel");
+            staffPanel.Visible = false;
+
             _game.StartNextShift();
             await Frames(3);
             Check(state.Phase == ShiftPhase.Running && state.Day == 2, "the next day starts");
+
+            // --- AI employees at work while the player stays in the lounge
+            _player.GlobalPosition = new Vector2(250, 140);
+            session.DebugSpawnCustomer("pc4");
+            var guest = state.GetCustomerAtStation("pc4");
+            await Seconds(_game.Rules.WalkTime + 0.3f);
+            session.DebugMakeCustomerOrder(guest.Id);
+            int servedBefore = state.Stats.OrdersServed;
+            await Seconds(2.5f);
+            await Screenshot("09_staff_at_work");
+            await WaitUntil(() => state.Stats.OrdersServed > servedBefore, 20f);
+            Check(state.Stats.OrdersServed > servedBefore, "the hired server took, fetched and served an order alone");
+
+            session.DebugBreak("pc4");
+            await WaitUntil(() => !state.GetEquipment("pc4").IsBroken, 15f);
+            Check(!state.GetEquipment("pc4").IsBroken, "the hired technician repaired the PC alone");
+
+            int expectedWages = state.Staff.Sum(st => st.DailyWage);
+            session.DebugEndShift();
+            Check(expectedWages > 0 && state.LastDay.WagesPaid == expectedWages, $"wages are paid at closing time (${expectedWages})");
+
+            if (_soak) await SoakDayWithStaffOnly();
         }
         catch (Exception e)
         {
@@ -235,6 +287,39 @@ public partial class SmokeTest : Node
         await PhysicsFrames(2);
         await Hold("move_right", 0.5f, sprint ? "sprint" : null);
         return _player.GlobalPosition.X - from.X;
+    }
+
+    /// <summary>A normal random day, but the player stands in the lounge: can the staff cope?</summary>
+    private async Task SoakDayWithStaffOnly()
+    {
+        var session = _game.LocalSession;
+        var rules = _game.Rules;
+        rules.FirstCustomerDelay = 2f;
+        rules.FirstBreakdownDelay = 20f;
+        _game.StartNextShift();
+        _player.GlobalPosition = new Vector2(250, 140);
+        await WaitUntil(() => session.State.Phase == ShiftPhase.Ended, rules.ShiftDuration + 10f);
+        var s = session.State.Stats;
+        GD.Print($"  soak day {session.State.Day} (staff only): served {s.OrdersServed}, repairs {s.Repairs}, " +
+                 $"happy {s.HappyCustomers}, angry {s.AngryCustomers}, satisfaction {session.State.Satisfaction:0}%, " +
+                 $"earned ${s.MoneyEarned}, wages ${session.State.LastDay?.WagesPaid}");
+        Check(s.OrdersServed > 0 && s.Repairs > 0, "during a whole random day the staff served orders and fixed crashes");
+    }
+
+    private static bool PathIsClear(NavGrid grid, Point2 from, List<Point2> path)
+    {
+        var previous = from;
+        foreach (var point in path)
+        {
+            if (!grid.HasLineOfSight(previous, point)) return false;
+            previous = point;
+        }
+        return true;
+    }
+
+    private async Task WaitUntil(Func<bool> condition, float timeoutSeconds)
+    {
+        for (float t = 0; t < timeoutSeconds && !condition(); t += 0.1f) await Seconds(0.1f);
     }
 
     private bool IsInsideAnyFootprint(Vector2 point)

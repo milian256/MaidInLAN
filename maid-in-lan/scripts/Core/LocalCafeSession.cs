@@ -28,6 +28,8 @@ public class LocalCafeSession : ICafeSession
     private int _nextOrderId = 1;
     private float _spawnTimer;
     private float _breakdownTimer;
+    private int _nextCandidateId = 1;
+    private readonly StaffAi _staffAi;
 
     /// <param name="save">Progress to continue from, or null for a new game.</param>
     public LocalCafeSession(IEnumerable<StationInfo> stations, ShiftRules rules = null, int? seed = null,
@@ -35,6 +37,7 @@ public class LocalCafeSession : ICafeSession
     {
         _rules = rules ?? new ShiftRules();
         _rng = seed.HasValue ? new Random(seed.Value) : new Random();
+        _staffAi = new StaffAi(this);
 
         if (save != null)
         {
@@ -42,6 +45,7 @@ public class LocalCafeSession : ICafeSession
             State.Money = save.Money;
             State.Prestige = save.Prestige;
             State.Players.AddRange(save.Players);
+            State.Staff.AddRange(save.Staff ?? new List<StaffState>()); // version 1 saves had no staff
         }
         if (State.GetPlayer(1) == null)
             State.Players.Add(new PlayerState { Id = 1, Name = "Player 1" });
@@ -57,6 +61,9 @@ public class LocalCafeSession : ICafeSession
 
     public ShiftRules Rules => _rules;
 
+    /// <summary>Positions and walkable floor of the café. Without it, hired staff stand still.</summary>
+    public CafeLayout Layout { get; set; }
+
     /// <summary>The persistent part of the state, for saving at the end of a day.</summary>
     public SaveData CreateSaveData() => new()
     {
@@ -64,6 +71,7 @@ public class LocalCafeSession : ICafeSession
         Money = State.Money,
         Prestige = State.Prestige,
         Players = State.Players.ToList(),
+        Staff = State.Staff.ToList(),
     };
 
     // ------------------------------------------------------------------ shift flow
@@ -88,6 +96,15 @@ public class LocalCafeSession : ICafeSession
             p.Stamina = p.MaxStamina;
             p.IsSprinting = p.IsExhausted = false;
         }
+        foreach (var s in State.Staff)
+        {
+            // Everyone starts the day at the door with nothing to do.
+            s.Position = Layout?.Door ?? default;
+            s.Activity = StaffActivity.Idle;
+            s.Task = StaffTaskType.None;
+            s.Path.Clear();
+        }
+        State.Candidates.Clear();
 
         _spawnTimer = _rules.FirstCustomerDelay;
         _breakdownTimer = _rules.FirstBreakdownDelay;
@@ -125,6 +142,7 @@ public class LocalCafeSession : ICafeSession
 
         UpdateOrders(dt);
         UpdateCustomers(dt);
+        _staffAi.Update(dt);
         UpdateEquipment(dt);
         UpdateGoals(endOfDay: false);
 
@@ -142,12 +160,19 @@ public class LocalCafeSession : ICafeSession
         State.Prestige = Math.Max(0, State.Prestige + PrestigeRules.DayEndGain(State));
         var levelAfter = State.PrestigeLevel;
 
+        int wages = State.Staff.Sum(s => s.DailyWage);
+        State.Money -= wages; // may go negative: hiring too many people costs!
+        State.Candidates = StaffRules.CreateCandidates(State.Day, _rng, _nextCandidateId,
+            State.Staff.Select(s => s.Name).ToList());
+        _nextCandidateId += StaffRules.CandidatesPerDay;
+
         var report = new DayReport
         {
             Day = State.Day,
             GoalsCompleted = State.Goals.Count(g => g.Status == GoalStatus.Completed),
             GoalsTotal = State.Goals.Count,
             GoalMoney = State.Goals.Where(g => g.Status == GoalStatus.Completed).Sum(g => g.RewardMoney),
+            WagesPaid = wages,
             PrestigeGained = State.Prestige - prestigeBefore,
             PrestigeLevelBefore = levelBefore.Level,
             PrestigeLevelAfter = levelAfter.Level,
@@ -313,12 +338,48 @@ public class LocalCafeSession : ICafeSession
             Reject(playerId, "No skill point available for that.");
     }
 
+    public void HireStaff(int candidateId)
+    {
+        var candidate = State.Candidates.FirstOrDefault(c => c.Id == candidateId);
+        if (IsRunning() || candidate == null)
+        {
+            Reject(1, "You can only hire between days.");
+            return;
+        }
+        if (State.Staff.Count >= StaffRules.MaxStaff)
+        {
+            Reject(1, $"The café has room for at most {StaffRules.MaxStaff} employees.");
+            return;
+        }
+
+        int actorId = Math.Max(StaffRules.FirstStaffActorId, State.Players.Max(p => p.Id) + 1);
+        candidate.Id = actorId;
+        State.Candidates.Remove(candidate);
+        State.Staff.Add(candidate);
+        State.Players.Add(new PlayerState { Id = actorId, Name = candidate.Name });
+        Raise(new CafeEvent(CafeEventType.StaffHired,
+            $"{candidate.Name} joins as {candidate.Role} (${candidate.DailyWage}/day)."));
+    }
+
+    public void FireStaff(int staffId)
+    {
+        var staff = State.GetStaff(staffId);
+        if (IsRunning() || staff == null)
+        {
+            Reject(1, "You can only change staff between days.");
+            return;
+        }
+        State.Staff.Remove(staff);
+        State.Players.RemoveAll(p => p.Id == staffId);
+        Raise(new CafeEvent(CafeEventType.StaffFired, $"{staff.Name} left the café."));
+    }
+
     private void GiveXp(int playerId, int amount)
     {
         var player = State.GetPlayer(playerId);
         if (player == null) return;
         int levels = ProgressionRules.AddXp(player, amount);
-        if (levels > 0)
+        if (levels > 0 && State.GetStaff(playerId) == null) // staff level silently (for now)
             Raise(new CafeEvent(CafeEventType.LevelUp,
                 $"Level up! You are now level {player.Level} - spend your point after the shift.", PlayerId: playerId));
     }

@@ -41,4 +41,9 @@ public interface ICafeSession
 
     /// <summary>Spend one unspent skill point (between days, from the summary screen).</summary>
     void SpendSkillPoint(int playerId, Skill skill);
+
+    /// <summary>Hire one of today's candidates (between days only). Their wage is paid every evening.</summary>
+    void HireStaff(int candidateId);
+
+    void FireStaff(int staffId);
 }

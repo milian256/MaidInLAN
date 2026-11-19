@@ -619,10 +619,15 @@ def char_palette(hair, hair_light, main, main_dark, accent, apron=PAL["white"]):
 
 
 def make_characters():
-    # employees: columns = front, back, side (faces right) · rows = player 1 (teal), player 2 (pink)
+    # employees: columns = front, back, side (faces right)
+    # rows = player 1 (teal), player 2 (pink), hired server, hired technician
     employees = [
         char_palette(c("4a2c2a"), c("6b3e35"), c("2b3a67"), c("1f2a4d"), c("3fd0c9")),
         char_palette(c("d9c27a"), c("efdc9c"), c("4a2b5c"), c("361f44"), c("ff5fa2")),
+        # row 2: hired server (maroon uniform, orange headband)
+        char_palette(c("b5532d"), c("d9763f"), c("5c2a3a"), c("421e2a"), c("ffb347")),
+        # row 3: hired technician (blue overalls, yellow cap band, grey shirt instead of apron)
+        char_palette(c("2b1d1a"), c("4a3530"), c("2f4f7a"), c("223a5c"), c("ffd75e"), apron=c("8a96aa")),
     ]
     sheet = Image.new("RGBA", (16 * 3, 24 * len(employees)), (0, 0, 0, 0))
     for r, pal in enumerate(employees):
