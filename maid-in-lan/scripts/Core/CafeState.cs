@@ -56,6 +56,15 @@ public class PlayerState
     public string Name { get; set; } = "";
     /// <summary>The order this employee is carrying, or null when their hands are free.</summary>
     public int? CarriedOrderId { get; set; }
+
+    // Stamina (see StaminaRules). MaxStamina is per player so attributes can raise it later.
+    public float Stamina { get; set; } = 100f;
+    public float MaxStamina { get; set; } = 100f;
+    public bool IsSprinting { get; set; }
+    /// <summary>True after stamina ran out: no sprinting until it has recovered a bit.</summary>
+    public bool IsExhausted { get; set; }
+    /// <summary>Short pause after sprinting before stamina starts refilling.</summary>
+    public float StaminaRegenDelayLeft { get; set; }
 }
 
 public class EquipmentState

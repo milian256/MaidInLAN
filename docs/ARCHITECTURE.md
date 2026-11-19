@@ -45,7 +45,8 @@ referenced by both the Godot project and the ASP.NET Core server, so the rules e
   `Entities`; Godot draws it by its Y position so things lower on screen cover things behind them.
   Each object's **origin is the floor point it stands on** (bottom-centre); sprites use `offset` to sit
   above it. Multi-part objects (PC desk + chair, counter segments) keep their parts in a y-sorted parent.
-- **CharacterBody2D + MoveAndSlide** (`Player.cs`): input vector × speed. `Facing.cs` turns a movement
+- **CharacterBody2D + MoveAndSlide** (`Player.cs`): input vector × speed (× `SprintSpeedMultiplier`
+  while sprinting; whether sprinting is allowed is decided by `Core/StaminaRules.cs`). `Facing.cs` turns a movement
   direction into the sprite column (down / up / side, side flipped for left).
 - **Collision**: furniture is `StaticBody2D` with a small `CollisionPolygon2D` "footprint" at its base
   (only the bottom part, so you can walk "behind" the top of tall objects); the room is a
@@ -103,5 +104,6 @@ Not implemented. This is the intended path:
 | Which order a player carries | `PlayerState.CarriedOrderId` | Server (prevents two players taking the same order) |
 | Player id | `GameManager.LocalPlayerId = 1` | Returned by `join` |
 | Player movement & collision | Client only | Client, position shared for display |
+| Stamina & sprinting | `StaminaRules` via `UpdateMovement`, run by the client | Client predicts with the same `StaminaRules`, server re-checks it from reported movement |
 | Bubbles, prompts, HUD, effects | Client | Client (unchanged) |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available / admin endpoint |

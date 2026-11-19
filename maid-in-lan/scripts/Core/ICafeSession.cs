@@ -25,6 +25,15 @@ public interface ICafeSession
     void Update(double delta);
 
     void StartShift();
+
+    /// <summary>
+    /// Called every physics frame by the player's character. Walking itself happens in the client;
+    /// this applies the stamina rules and decides whether the player may sprint (read
+    /// PlayerState.IsSprinting afterwards). With a server, the client runs the same rule locally for
+    /// instant response and sends it along with its position, so the server can check it.
+    /// </summary>
+    void UpdateMovement(int playerId, bool isMoving, bool wantsToSprint, double delta);
+
     void TakeOrder(int playerId, int customerId);
     void PickUpOrder(int playerId);
     void ServeOrder(int playerId, int customerId);

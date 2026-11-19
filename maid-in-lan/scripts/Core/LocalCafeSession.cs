@@ -60,7 +60,12 @@ public class LocalCafeSession : ICafeSession
         State.Customers.Clear();
         State.Orders.Clear();
         foreach (var e in State.Equipment) { e.IsBroken = false; e.BrokenFor = 0; }
-        foreach (var p in State.Players) p.CarriedOrderId = null;
+        foreach (var p in State.Players)
+        {
+            p.CarriedOrderId = null;
+            p.Stamina = p.MaxStamina;
+            p.IsSprinting = p.IsExhausted = false;
+        }
 
         _spawnTimer = _rules.FirstCustomerDelay;
         _breakdownTimer = _rules.FirstBreakdownDelay;
@@ -110,6 +115,13 @@ public class LocalCafeSession : ICafeSession
     }
 
     // ------------------------------------------------------------------ commands (player actions)
+
+    public void UpdateMovement(int playerId, bool isMoving, bool wantsToSprint, double delta)
+    {
+        var player = State.GetPlayer(playerId);
+        if (player == null) return;
+        StaminaRules.Apply(player, isMoving, wantsToSprint && IsRunning(), (float)delta, _rules);
+    }
 
     public void TakeOrder(int playerId, int customerId)
     {

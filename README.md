@@ -35,6 +35,7 @@ godot --headless --path . res://scenes/dev/SmokeTest.tscn   # automated play-thr
 | Key | Action |
 |---|---|
 | WASD / arrow keys / left stick | Walk |
+| Shift / right shoulder (RB) | Sprint (uses stamina: the yellow bar under your feet) |
 | E / Space / gamepad A | Interact with what the prompt shows |
 | Hold E | Repair a PC (2 s) or reboot the router (3 s) |
 | Esc | Pause (also shows the controls) |

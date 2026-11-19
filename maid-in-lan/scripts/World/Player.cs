@@ -11,6 +11,7 @@ namespace MaidInLAN.World;
 public partial class Player : CharacterBody2D
 {
     [Export] public int PlayerId { get; set; } = 1;
+    /// <summary>Walking speed in pixels per second. Sprinting multiplies it (ShiftRules.SprintSpeedMultiplier).</summary>
     [Export] public float Speed { get; set; } = 80f;
 
     /// <summary>Row in employee.png: 0 = teal uniform (player 1), 1 = pink uniform (player 2).</summary>
@@ -29,6 +30,9 @@ public partial class Player : CharacterBody2D
     private PanelContainer _promptPanel;
     private Label _promptLabel;
     private ProgressBar _holdBar;
+    private Node2D _staminaBar;
+    private ColorRect _staminaFill;
+    private CpuParticles2D _sprintDust;
 
     private IInteractable _holdTarget;
     private float _holdTime;
@@ -48,6 +52,9 @@ public partial class Player : CharacterBody2D
         _promptPanel = GetNode<PanelContainer>("Prompt/Panel");
         _promptLabel = GetNode<Label>("Prompt/Panel/Label");
         _holdBar = GetNode<ProgressBar>("Prompt/HoldBar");
+        _staminaBar = GetNode<Node2D>("StaminaBar");
+        _staminaFill = GetNode<ColorRect>("StaminaBar/Fill");
+        _sprintDust = GetNode<CpuParticles2D>("SprintDust");
     }
 
     public override void _PhysicsProcess(double delta)
@@ -59,7 +66,15 @@ public partial class Player : CharacterBody2D
         if (shiftRunning && !IsHolding)
             input = Input.GetVector("move_left", "move_right", "move_up", "move_down");
 
-        Velocity = input * Speed;
+        // The stamina rule lives in Core: we only tell it what the player is trying to do,
+        // then read back whether sprinting is allowed this frame.
+        bool isMoving = input != Vector2.Zero;
+        if (shiftRunning)
+            session.UpdateMovement(PlayerId, isMoving, Input.IsActionPressed("sprint"), delta);
+        bool sprinting = session?.State.GetPlayer(PlayerId)?.IsSprinting == true;
+
+        float speed = Speed * (sprinting ? GameManager.Instance.Rules.SprintSpeedMultiplier : 1f);
+        Velocity = input * speed;
         MoveAndSlide();
 
         UpdateLooks(input, (float)delta, session);
@@ -169,6 +184,23 @@ public partial class Player : CharacterBody2D
 
     // ------------------------------------------------------------------ visuals
 
+    private static readonly Color StaminaColor = new("ffd75e");
+    private static readonly Color ExhaustedColor = new("ff4d5e");
+
+    /// <summary>Small bar under the feet, only visible while stamina is not full.</summary>
+    private void UpdateStamina(PlayerState me)
+    {
+        _sprintDust.Emitting = me?.IsSprinting == true;
+        bool show = me != null && me.Stamina < me.MaxStamina;
+        _staminaBar.Visible = show;
+        if (!show) return;
+
+        _staminaFill.Size = new Vector2(Mathf.Round(16 * me.Stamina / me.MaxStamina), _staminaFill.Size.Y);
+        // Blink red while exhausted so it is clear why sprinting stopped working.
+        bool blinkOn = (Time.GetTicksMsec() / 200) % 2 == 0;
+        _staminaFill.Color = me.IsExhausted ? (blinkOn ? ExhaustedColor : ExhaustedColor.Darkened(0.4f)) : StaminaColor;
+    }
+
     private void UpdateLooks(Vector2 input, float delta, ICafeSession session)
     {
         var state = session?.State;
@@ -177,7 +209,8 @@ public partial class Player : CharacterBody2D
         {
             _facing = FacingExtensions.FromDirection(input, _facing, out bool flip, _sprite.FlipH);
             _sprite.FlipH = flip;
-            _walkTime += delta;
+            bool sprinting = state?.GetPlayer(PlayerId)?.IsSprinting == true;
+            _walkTime += delta * (sprinting ? 1.6f : 1f); // hop faster while sprinting
         }
         else
         {
@@ -189,6 +222,7 @@ public partial class Player : CharacterBody2D
         _sprite.Position = new Vector2(0, -Mathf.Round(Mathf.Abs(Mathf.Sin(_walkTime * 14f)) * 1.5f));
 
         var me = state?.GetPlayer(PlayerId);
+        UpdateStamina(me);
         var order = me?.CarriedOrderId is int id ? state.GetOrder(id) : null;
         _carryIcon.Visible = order != null;
         if (order != null)

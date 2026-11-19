@@ -9,6 +9,13 @@ public class ShiftRules
     public float ShiftDuration { get; set; } = 180f;
     public float StartSatisfaction { get; set; } = 70f;
 
+    // Movement & stamina (Shift = sprint)
+    public float SprintSpeedMultiplier { get; set; } = 1.6f;
+    public float StaminaDrainPerSecond { get; set; } = 28f; // ~3.5 s of sprinting from full
+    public float StaminaRegenPerSecond { get; set; } = 22f; // ~4.5 s from empty to full
+    public float StaminaRegenDelay { get; set; } = 0.5f;
+    public float ExhaustedRecoverAt { get; set; } = 30f;    // after running dry, sprint again from here
+
     // Customers
     public float FirstCustomerDelay { get; set; } = 2f;
     public float CustomerSpawnMin { get; set; } = 6f;

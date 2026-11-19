@@ -77,5 +77,5 @@ text = "Quit"
 modulate = Color(1, 1, 1, 0.55)
 layout_mode = 2
 theme_override_font_sizes/font_size = 6
-text = "WASD walk  ·  E interact  ·  hold E repair  ·  Esc pause\nPrototype - single player, local simulation (no server yet)"
+text = "WASD walk  ·  Shift sprint  ·  E interact  ·  hold E repair  ·  Esc pause\nPrototype - single player, local simulation (no server yet)"
 horizontal_alignment = 1

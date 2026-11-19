@@ -63,6 +63,29 @@ public partial class SmokeTest : Node
             Check(_player.GlobalPosition.X > start.X + 20, $"player moves right ({start} -> {_player.GlobalPosition})");
             await Hold("move_up", 0.4f);
 
+            // --- sprinting & stamina
+            var me = state.GetPlayer(1);
+            Check(me.Stamina >= me.MaxStamina, "stamina starts full");
+            float walked = await MeasureRun(start, sprint: false);
+            float sprinted = await MeasureRun(start, sprint: true);
+            Check(sprinted > walked * 1.4f, $"sprinting is faster ({walked:0} px vs {sprinted:0} px in 0.5 s)");
+            Check(me.Stamina < me.MaxStamina, "sprinting uses stamina");
+            _player.GlobalPosition = start;
+            Input.ActionPress("move_left");
+            Input.ActionPress("sprint");
+            await Seconds(0.6f);
+            await Screenshot("00_sprinting");
+            Input.ActionRelease("move_left");
+            Input.ActionRelease("sprint");
+
+            // Exhaustion is a pure Core rule, so test it directly with simulated time steps.
+            for (int i = 0; i < 100 && !me.IsExhausted; i++) session.UpdateMovement(1, true, true, 0.1);
+            Check(me.IsExhausted && me.Stamina <= 0, "sprinting until empty makes the player exhausted");
+            session.UpdateMovement(1, true, true, 0.1);
+            Check(!me.IsSprinting, "an exhausted player cannot sprint");
+            for (int i = 0; i < 30; i++) session.UpdateMovement(1, false, false, 0.1);
+            Check(!me.IsExhausted && me.Stamina > 0, $"stamina recovers after resting ({me.Stamina:0})");
+
             // --- collision with the walls: walk up-left into the corner for a while
             _player.GlobalPosition = start;
             await Hold("move_up", 3f, "move_left");
@@ -172,6 +195,15 @@ public partial class SmokeTest : Node
             _failures++;
             GD.PrintErr($"  FAIL {what}");
         }
+    }
+
+    /// <summary>Runs right for 0.5 s from <paramref name="from"/> and returns the distance covered.</summary>
+    private async Task<float> MeasureRun(Vector2 from, bool sprint)
+    {
+        _player.GlobalPosition = from;
+        await PhysicsFrames(2);
+        await Hold("move_right", 0.5f, sprint ? "sprint" : null);
+        return _player.GlobalPosition.X - from.X;
     }
 
     private bool IsInsideAnyFootprint(Vector2 point)
