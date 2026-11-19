@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/World/DecorSlot.cs" id="1_script"]
 [ext_resource type="Texture2D" path="res://art/objects/decor.png" id="2_decor"]
 [ext_resource type="PackedScene" path="res://scenes/objects/BuildSlotMarker.tscn" id="3_marker"]
+[ext_resource type="Texture2D" path="res://art/ui/slot_marker_small.png" id="4_small"]
 
 [node name="DecorSlot" type="StaticBody2D"]
 script = ExtResource("1_script")
@@ -10,11 +11,14 @@ script = ExtResource("1_script")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_decor")
 centered = false
-offset = Vector2(-16, -40)
+offset = Vector2(-32, -96)
 hframes = 6
 
 [node name="Footprint" type="CollisionPolygon2D" parent="."]
-polygon = PackedVector2Array(-8, -8, 8, -8, 8, 0, -8, 0)
+polygon = PackedVector2Array(-14, -14, 14, -14, 14, 0, -14, 0)
 
 [node name="BuildSlotMarker" parent="." instance=ExtResource("3_marker")]
-position = Vector2(0, -8)
+position = Vector2(0, -16)
+
+[node name="Outline" parent="BuildSlotMarker" index="0"]
+texture = ExtResource("4_small")

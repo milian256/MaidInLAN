@@ -28,6 +28,11 @@ public partial class SmokeTest : Node
     private Player _player;
     private Node2D _cafe;
     private string _shotDir;
+
+    /// <summary>A free spot in the lounge where the player can stand without being in anyone's way.</summary>
+    private static readonly Vector2 AsidePosition = new(368, 128);
+    /// <summary>Start of a free lane along the bottom of the café, used to measure walking speed.</summary>
+    private static readonly Vector2 RunLane = new(120, 240);
     private bool _soak;
     private int _failures;
 
@@ -75,11 +80,11 @@ public partial class SmokeTest : Node
             // --- sprinting & stamina
             var me = state.GetPlayer(1);
             Check(me.Stamina >= me.MaxStamina, "stamina starts full");
-            float walked = await MeasureRun(start, sprint: false);
-            float sprinted = await MeasureRun(start, sprint: true);
+            float walked = await MeasureRun(RunLane, sprint: false);
+            float sprinted = await MeasureRun(RunLane, sprint: true);
             Check(sprinted > walked * 1.4f, $"sprinting is faster ({walked:0} px vs {sprinted:0} px in 0.5 s)");
             Check(me.Stamina < me.MaxStamina, "sprinting uses stamina");
-            _player.GlobalPosition = start;
+            _player.GlobalPosition = RunLane + new Vector2(150, 0);
             Input.ActionPress("move_left");
             Input.ActionPress("sprint");
             await Seconds(0.6f);
@@ -210,10 +215,17 @@ public partial class SmokeTest : Node
             loaded.StartShift();
             Check(loaded.State.Day == state.Day + 1, "continuing a save starts the next day");
 
+            // Saves from the 16 px version store slower staff speeds; loading must convert them.
+            var oldSave = new SaveData { Version = 3, Day = 2 };
+            oldSave.Staff.Add(new StaffState { Id = 100, Name = "Old", Speed = 80, Skill = 1 });
+            oldSave.Players.Add(new PlayerState { Id = 100, Name = "Old" });
+            var migrated = new LocalCafeSession(new[] { new SlotInfo("pc1", "PC 1", SlotKind.PcStation) }, null, 1, oldSave);
+            Check(migrated.State.GetStaff(100).Speed > 130, "old saves get their staff speeds converted to the 32 px world");
+
             // --- pathfinding on the real level
             var layout = session.Layout;
             Check(layout?.Grid != null, $"the level produced a walking grid ({layout?.Grid?.Width}x{layout?.Grid?.Height})");
-            var deskCell = layout.Grid.CellOf(new Point2(pc1.GlobalPosition.X, pc1.GlobalPosition.Y - 6));
+            var deskCell = layout.Grid.CellOf(new Point2(pc1.GlobalPosition.X, pc1.GlobalPosition.Y - 12));
             Check(!layout.Grid.IsWalkable(deskCell.X, deskCell.Y), "desk cells are blocked on the grid");
             var path = Pathfinder.FindPath(layout.Grid, layout.Door, layout.ServicePoints["pc4"]);
             Check(path != null && PathIsClear(layout.Grid, layout.Door, path),
@@ -237,7 +249,7 @@ public partial class SmokeTest : Node
             Check(state.Phase == ShiftPhase.Running && state.Day == 2, "the next day starts");
 
             // --- AI employees at work while the player stays in the lounge
-            _player.GlobalPosition = new Vector2(250, 140);
+            _player.GlobalPosition = AsidePosition;
             session.DebugSpawnCustomer("pc4");
             var guest = state.GetCustomerAtStation("pc4");
             await Seconds(_game.Rules.WalkTime + 0.3f);
@@ -334,10 +346,10 @@ public partial class SmokeTest : Node
         _game.StartNextShift();
         await Frames(3);
         var pc7 = _cafe.GetNode<ComputerStation>("Entities/PC7");
-        var deskCell = session.Layout.Grid.CellOf(new Point2(pc7.GlobalPosition.X, pc7.GlobalPosition.Y - 6));
+        var deskCell = session.Layout.Grid.CellOf(new Point2(pc7.GlobalPosition.X, pc7.GlobalPosition.Y - 12));
         Check(pc7.CollisionLayer == 1 && !session.Layout.Grid.IsWalkable(deskCell.X, deskCell.Y),
             "the new PC is solid and blocks the walking grid");
-        _player.GlobalPosition = new Vector2(250, 140);
+        _player.GlobalPosition = AsidePosition;
         session.DebugSpawnCustomer("pc7");
         var guest = state.GetCustomerAtStation("pc7");
         await Seconds(_game.Rules.WalkTime + 0.3f);
@@ -358,7 +370,7 @@ public partial class SmokeTest : Node
         rules.FirstCustomerDelay = 2f;
         rules.FirstBreakdownDelay = 20f;
         _game.StartNextShift();
-        _player.GlobalPosition = new Vector2(250, 140);
+        _player.GlobalPosition = AsidePosition;
         await WaitUntil(() => session.State.Phase == ShiftPhase.Ended, rules.ShiftDuration + 10f);
         var s = session.State.Stats;
         GD.Print($"  soak day {session.State.Day} (staff only): served {s.OrdersServed}, repairs {s.Repairs}, " +

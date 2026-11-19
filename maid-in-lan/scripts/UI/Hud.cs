@@ -405,7 +405,7 @@ public partial class Hud : CanvasLayer
         var text = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
         var bar = new ProgressBar
         {
-            CustomMinimumSize = new Vector2(18, 4),
+            CustomMinimumSize = new Vector2(26, 6),
             MaxValue = 1,
             ShowPercentage = false,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,

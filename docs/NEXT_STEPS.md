@@ -21,7 +21,10 @@
 - Building prices and effects (`BuildCatalog`) are first guesses and need play-testing.
 - **Art is generated placeholder art** (consistent, but simple). Animations are code-driven (walk hop,
   blinking screens/LEDs); there are no sprite animations.
-- The window can be resized; at non-integer scales (not 3× / 4×) pixels become slightly uneven.
+- The window can be resized; at non-integer scales (not 2× / 3×) pixels become slightly uneven.
+- Characters only use the LPC walk and sit animations; there are no carrying, repair or typing poses
+  yet (LPC has more animations, e.g. "thrust" or "emote", that could be added in build_characters.py).
+- Customers don't wear headphones (LPC has none under an attribution-only licence).
 - Balancing (`ShiftRules.cs`) has only been tried briefly.
 
 ## Tasks you can take ownership of

@@ -5,7 +5,7 @@
 
 [sub_resource type="AtlasTexture" id="maid"]
 atlas = ExtResource("2_employee")
-region = Rect2(0, 0, 16, 24)
+region = Rect2(0, 128, 64, 64)
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
@@ -38,7 +38,7 @@ layout_mode = 2
 theme_override_constants/separation = 5
 
 [node name="Mascot" type="TextureRect" parent="Center/VBox"]
-custom_minimum_size = Vector2(32, 48)
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = SubResource("maid")
@@ -50,7 +50,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.37, 0.64, 1)
 theme_override_colors/font_outline_color = Color(0.3, 0.9, 1, 1)
 theme_override_constants/outline_size = 2
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 40
 text = "MaidInLAN"
 horizontal_alignment = 1
 
@@ -62,21 +62,21 @@ horizontal_alignment = 1
 [node name="ContinueButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Continue"
 
 [node name="StartButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "New game"
 
 [node name="QuitButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Quit"
@@ -84,6 +84,6 @@ text = "Quit"
 [node name="Note" type="Label" parent="Center/VBox"]
 modulate = Color(1, 1, 1, 0.55)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 11
 text = "WASD walk  ·  Shift sprint  ·  E interact  ·  hold E repair  ·  Esc pause\nPrototype - single player, local simulation (no server yet)"
 horizontal_alignment = 1

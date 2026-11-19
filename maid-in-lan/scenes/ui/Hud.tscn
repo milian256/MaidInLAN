@@ -28,10 +28,10 @@ script = ExtResource("1_script")
 [node name="TopBar" type="PanelContainer" parent="."]
 anchors_preset = 10
 anchor_right = 1.0
-offset_left = 3.0
-offset_top = 3.0
-offset_right = -3.0
-offset_bottom = 23.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 30.0
 grow_horizontal = 2
 mouse_filter = 2
 
@@ -49,7 +49,7 @@ stretch_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 text = "$0"
-custom_minimum_size = Vector2(32, 0)
+custom_minimum_size = Vector2(44, 0)
 theme_override_colors/font_color = Color(1, 0.84, 0.37, 1)
 
 [node name="Spacer1" type="Control" parent="TopBar/HBox"]
@@ -69,7 +69,7 @@ text = "Lv 1"
 
 [node name="PrestigeBar" type="ProgressBar" parent="TopBar/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 6)
+custom_minimum_size = Vector2(40, 8)
 layout_mode = 2
 size_flags_vertical = 4
 max_value = 1.0
@@ -87,7 +87,7 @@ stretch_mode = 3
 
 [node name="Satisfaction" type="ProgressBar" parent="TopBar/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 6)
+custom_minimum_size = Vector2(70, 8)
 layout_mode = 2
 size_flags_vertical = 4
 show_percentage = false
@@ -97,7 +97,7 @@ value = 70.0
 unique_name_in_owner = true
 layout_mode = 2
 text = "70%"
-custom_minimum_size = Vector2(22, 0)
+custom_minimum_size = Vector2(32, 0)
 
 [node name="Spacer3" type="Control" parent="TopBar/HBox"]
 layout_mode = 2
@@ -128,7 +128,7 @@ stretch_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 text = "OK"
-custom_minimum_size = Vector2(30, 0)
+custom_minimum_size = Vector2(42, 0)
 
 [node name="PcIcon" type="TextureRect" parent="TopBar/HBox"]
 unique_name_in_owner = true
@@ -146,9 +146,9 @@ anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -118.0
-offset_top = 27.0
-offset_right = -3.0
+offset_left = -164.0
+offset_top = 34.0
+offset_right = -4.0
 offset_bottom = -4.0
 grow_horizontal = 0
 grow_vertical = 2
@@ -229,7 +229,7 @@ theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 
 [node name="XpBar" type="ProgressBar" parent="RightColumn/EmployeePanel/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 5)
+custom_minimum_size = Vector2(0, 6)
 layout_mode = 2
 max_value = 1.0
 show_percentage = false
@@ -239,9 +239,9 @@ unique_name_in_owner = true
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 3.0
-offset_top = -24.0
-offset_right = 118.0
+offset_left = 4.0
+offset_top = -30.0
+offset_right = 170.0
 offset_bottom = -4.0
 grow_vertical = 0
 mouse_filter = 2
@@ -267,9 +267,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -118.0
-offset_top = -24.0
-offset_right = 118.0
+offset_left = -170.0
+offset_top = -30.0
+offset_right = 170.0
 offset_bottom = -6.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -310,7 +310,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Summary/Center"]
-custom_minimum_size = Vector2(250, 0)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Summary/Center/Panel"]
@@ -322,7 +322,7 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Day 1 complete"
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 
 [node name="SummaryReason" type="Label" parent="Summary/Center/Panel/VBox"]
@@ -411,7 +411,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Pause/Center"]
-custom_minimum_size = Vector2(150, 0)
+custom_minimum_size = Vector2(210, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Pause/Center/Panel"]
@@ -422,7 +422,7 @@ theme_override_constants/separation = 4
 layout_mode = 2
 text = "Paused"
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 
 [node name="Controls" type="Label" parent="Pause/Center/Panel/VBox"]
@@ -470,7 +470,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="StaffPanel/Center"]
-custom_minimum_size = Vector2(320, 0)
+custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="StaffPanel/Center/Panel"]
@@ -480,7 +480,7 @@ theme_override_constants/separation = 4
 [node name="Title" type="Label" parent="StaffPanel/Center/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 18
 text = "Staff"
 horizontal_alignment = 1
 
@@ -522,9 +522,9 @@ anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -236.0
-offset_top = 27.0
-offset_right = -3.0
+offset_left = -300.0
+offset_top = 34.0
+offset_right = -4.0
 offset_bottom = -4.0
 grow_horizontal = 0
 grow_vertical = 2
@@ -538,7 +538,7 @@ theme_override_constants/separation = 3
 [node name="Title" type="Label" parent="BuildPanel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 18
 text = "Build & upgrade"
 
 [node name="BuildInfo" type="Label" parent="BuildPanel/VBox"]

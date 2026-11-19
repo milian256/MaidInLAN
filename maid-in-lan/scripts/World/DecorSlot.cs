@@ -51,16 +51,16 @@ public partial class DecorSlot : StaticBody2D
         // Frame in decor.png and half the width of the footprint for each item.
         (int frame, float halfWidth) = item switch
         {
-            DecorItem.Beanbag => (0, 8f),
-            DecorItem.Plant => (3, 5f),
-            DecorItem.VendingMachine => (4, 11f),
-            DecorItem.ArcadeCabinet => (5, 10f),
+            DecorItem.Beanbag => (0, 16f),
+            DecorItem.Plant => (3, 10f),
+            DecorItem.VendingMachine => (4, 21f),
+            DecorItem.ArcadeCabinet => (5, 19f),
             _ => (0, 0f),
         };
         _sprite.Frame = frame;
         _footprint.Polygon = new[]
         {
-            new Vector2(-halfWidth, -8), new Vector2(halfWidth, -8), new Vector2(halfWidth, 0), new Vector2(-halfWidth, 0),
+            new Vector2(-halfWidth, -14), new Vector2(halfWidth, -14), new Vector2(halfWidth, 0), new Vector2(-halfWidth, 0),
         };
         CollisionLayer = item != DecorItem.None ? 1u : 0u;
     }

@@ -31,10 +31,10 @@ public static class StaffRules
         {
             var role = i == 0 ? StaffRole.Server : i == 1 ? StaffRole.Technician
                 : (rng.Next(2) == 0 ? StaffRole.Server : StaffRole.Technician);
-            float speed = 60 + rng.Next(0, 31);                 // 60..90 px/s
+            float speed = 110 + rng.Next(0, 51);                // 110..160 px/s (the player walks 140)
             float skill = MathF.Round(0.8f + (float)rng.NextDouble() * 0.6f, 1); // 0.8..1.4
             // Good employees are expensive: roughly $20-50 per day.
-            int wage = (int)MathF.Round(20 + (speed - 60) / 2f + (skill - 0.8f) * 40 + day / 2f);
+            int wage = (int)MathF.Round(20 + (speed - 110) / 3f + (skill - 0.8f) * 40 + day / 2f);
             list.Add(new StaffState
             {
                 Id = firstId + i,

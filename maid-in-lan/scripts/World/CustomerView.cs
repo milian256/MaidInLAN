@@ -13,7 +13,11 @@ namespace MaidInLAN.World;
 /// </summary>
 public partial class CustomerView : Node2D
 {
-    private const int FrameSitting = 3; // columns 0-2 are the walking directions (see Facing)
+    /// <summary>customers.png has 8 rows per look: 4 walk rows, then 4 sit rows (see LpcSheet).</summary>
+    private const int RowsPerLook = 8;
+
+    /// <summary>How far the sitting sprite is moved so the customer sits ON the chair (tuned by eye).</summary>
+    [Export] public Vector2 SitOffset { get; set; } = new(0, 0);
 
     public int CustomerId { get; private set; }
 
@@ -26,11 +30,16 @@ public partial class CustomerView : Node2D
     private Vector2 _lastPosition;
     private int _look;
     private Facing _facing = Facing.Down;
+    private Sprite2D _shadow;
+    private Vector2 _standOffset;
+    private float _walkTime;
 
     public override void _Ready()
     {
         _sprite = GetNode<Sprite2D>("Sprite2D");
         _mood = GetNode<Sprite2D>("Mood");
+        _shadow = GetNode<Sprite2D>("Shadow");
+        _standOffset = _sprite.Offset;
     }
 
     public void Setup(CustomerState customer, ComputerStation station, Vector2 door, float walkTime)
@@ -84,18 +93,20 @@ public partial class CustomerView : Node2D
         Vector2 moved = GlobalPosition - _lastPosition;
         _lastPosition = GlobalPosition;
 
-        int column = FrameSitting;
         if (walking)
         {
-            _facing = FacingExtensions.FromDirection(moved, _facing, out bool flip, _sprite.FlipH);
-            _sprite.FlipH = flip;
-            column = (int)_facing;
+            _facing = FacingExtensions.FromDirection(moved, _facing);
+            _walkTime += (float)GetProcessDeltaTime();
+            _sprite.Frame = LpcSheet.Walk(_look, RowsPerLook, _facing, _walkTime, true);
+            _sprite.Offset = _standOffset;
         }
         else
         {
-            _sprite.FlipH = false;
+            // Seated at the PC: back to the camera, facing the monitor.
+            _sprite.Frame = LpcSheet.SitOnChair(_look, RowsPerLook, Facing.Up);
+            _sprite.Offset = _standOffset + SitOffset;
         }
-        _sprite.Frame = _look * _sprite.Hframes + column;
+        _shadow.Visible = walking;
     }
 
     /// <summary>Seat position, nudged 1px up so the chair's backrest is drawn in front of the customer.</summary>

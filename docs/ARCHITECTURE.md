@@ -35,16 +35,20 @@ referenced by both the Godot project and the ASP.NET Core server, so the rules e
 
 ## Scenes and Godot concepts used
 
-- **¾ top-down view**: the floor is a grid of square 16×16 tiles; objects show their top and their
-  front face, and the back wall shows its front face (3 tiles tall). The game renders at **480×270**
-  and is scaled up (3× in the default 1440×810 window, 4× in 1080p fullscreen) so pixels stay crisp.
+- **¾ top-down view**: the floor is a grid of square 32×32 tiles; objects show their top and their
+  front face, and the back wall shows its front face (2 tiles tall). Characters are ~48 px tall LPC
+  sprites. The game renders at **640×360** and is scaled up (2× in the default 1280×720 window, 3× in
+  1080p fullscreen) so pixels stay crisp.
 - **TileMapLayer** (`Cafe.tscn` → `Floor`, `Walls`): TileSets in `art/tiles/*.tres`. Tile (x, y)
-  covers pixels (16x, 16y)–(16x+15, 16y+15). The walkable room is tiles x 0–19, y 0–9; the back wall
-  is painted in rows −3…−1. Paint new floor/walls with the TileMap editor.
+  covers pixels (32x, 32y)–(32x+31, 32y+31). The walkable room is tiles x 0–13, y 0–7; the back wall
+  is painted in rows −2…−1. Paint new floor/walls with the TileMap editor.
 - **Y-sorting** (`Entities` node, `y_sort_enabled`): everything that stands on the floor is a child of
   `Entities`; Godot draws it by its Y position so things lower on screen cover things behind them.
   Each object's **origin is the floor point it stands on** (bottom-centre); sprites use `offset` to sit
   above it. Multi-part objects (PC desk + chair, counter segments) keep their parts in a y-sorted parent.
+- **Character animation** (`World/Facing.cs`): sheets have one row per direction (up, left, down,
+  right); `LpcSheet` picks the frame - column 0 standing, 1-8 the walk cycle, and for customers a
+  "sitting on a chair" pose. No AnimationPlayer needed: the frame is computed from time and direction.
 - **CharacterBody2D + MoveAndSlide** (`Player.cs`): input vector × speed (× `SprintSpeedMultiplier`
   while sprinting; whether sprinting is allowed is decided by `Core/StaminaRules.cs`). `Facing.cs` turns a movement
   direction into the sprite column (down / up / side, side flipped for left).
@@ -63,7 +67,7 @@ referenced by both the Godot project and the ASP.NET Core server, so the rules e
   most urgent unclaimed task for its role), *Walking* (follow a path) or *Working* (wait, then send the
   command). A task is claimed by the employee doing it so two employees never do the same job; if a human
   finishes it first, the employee drops it and picks something else.
-- **Pathfinding** (`Core/NavGrid.cs`): `CafeWorld.BuildLayout()` turns the level into a 16 px grid
+- **Pathfinding** (`Core/NavGrid.cs`): `CafeWorld.BuildLayout()` turns the level into a 32 px grid
   (floor tiles minus furniture footprints) plus named spots (door, counter, each PC's service point, idle
   spots), passed to the session as a `CafeLayout`. A* finds a path, then "string pulling" removes
   unnecessary waypoints so employees walk straight across open floor. Plain C#, so the server can reuse it.

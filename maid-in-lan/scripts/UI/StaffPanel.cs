@@ -69,14 +69,14 @@ public partial class StaffPanel : Control
             CustomMinimumSize = new Vector2(16, 16),
             StretchMode = TextureRect.StretchModeEnum.KeepCentered,
         });
-        row.AddChild(new Label { Text = $"{staff.Name} ({staff.Role})", CustomMinimumSize = new Vector2(100, 0) });
+        row.AddChild(new Label { Text = $"{staff.Name} ({staff.Role})", CustomMinimumSize = new Vector2(140, 0) });
         row.AddChild(new Label
         {
             Text = $"speed {staff.Speed:0}  skill {staff.Skill:0.0}",
-            CustomMinimumSize = new Vector2(96, 0),
+            CustomMinimumSize = new Vector2(130, 0),
             Modulate = new Color(1, 1, 1, 0.75f),
         });
-        row.AddChild(new Label { Text = $"${staff.DailyWage}/day", CustomMinimumSize = new Vector2(48, 0) });
+        row.AddChild(new Label { Text = $"${staff.DailyWage}/day", CustomMinimumSize = new Vector2(64, 0) });
         var button = new Button { Text = action, Disabled = !enabled };
         button.Pressed += () =>
         {

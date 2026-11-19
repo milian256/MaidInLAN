@@ -79,7 +79,7 @@ public partial class BuildPanel : Control
     private void AddDecorRow(SlotState slot, CafeState state, ICafeSession session)
     {
         var row = NewRow(slot.DisplayName, slot.Decor == DecorItem.None ? "empty" : BuildCatalog.Decor[slot.Decor].Name);
-        var choice = new OptionButton { CustomMinimumSize = new Vector2(72, 0) };
+        var choice = new OptionButton { CustomMinimumSize = new Vector2(100, 0) };
         foreach (var entry in BuildCatalog.Decor.Values)
             choice.AddItem($"{entry.Name} ${entry.Cost}", (int)entry.Item);
         choice.TooltipText = "Comfort makes customers more patient. Arcade and vending machines also earn money every day.";
@@ -112,7 +112,7 @@ public partial class BuildPanel : Control
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 4);
-        row.AddChild(new Label { Text = name, CustomMinimumSize = new Vector2(52, 0) });
+        row.AddChild(new Label { Text = name, CustomMinimumSize = new Vector2(70, 0) });
         row.AddChild(new Label
         {
             Text = status,

@@ -44,6 +44,11 @@ public class LocalCafeSession : ICafeSession
             State.Prestige = save.Prestige;
             State.Players.AddRange(save.Players);
             State.Staff.AddRange(save.Staff ?? new List<StaffState>()); // version 1 saves had no staff
+            if (save.Version < 4)
+            {
+                // Saves from before the switch to 32 px tiles store walking speeds for 16 px tiles.
+                foreach (var staff in State.Staff) staff.Speed *= 1.75f;
+            }
         }
         if (State.GetPlayer(1) == null)
             State.Players.Add(new PlayerState { Id = 1, Name = "Player 1" });

@@ -12,7 +12,7 @@ public partial class Player : CharacterBody2D
 {
     [Export] public int PlayerId { get; set; } = 1;
     /// <summary>Walking speed in pixels per second. Sprinting multiplies it (ShiftRules.SprintSpeedMultiplier).</summary>
-    [Export] public float Speed { get; set; } = 80f;
+    [Export] public float Speed { get; set; } = 140f;
 
     /// <summary>Row in employee.png: 0 = teal uniform (player 1), 1 = pink uniform (player 2).</summary>
     [Export] public int Look { get; set; }
@@ -168,7 +168,7 @@ public partial class Player : CharacterBody2D
 
         // The prompt floats above our own head (above the carried item, if any), so it is never
         // hidden behind walls or UI. The target itself is highlighted, see UpdateHighlight.
-        _prompt.GlobalPosition = GlobalPosition + new Vector2(0, _carryIcon.Visible ? -40 : -27);
+        _prompt.GlobalPosition = GlobalPosition + new Vector2(0, _carryIcon.Visible ? -70 : -56);
         _promptLabel.Text = p.Enabled ? (p.HoldSeconds > 0 ? $"Hold E: {p.Text}" : $"E: {p.Text}") : p.Text;
         // Shrink the panel to the text and centre it above the target.
         _promptPanel.ResetSize();
@@ -198,7 +198,8 @@ public partial class Player : CharacterBody2D
         _staminaBar.Visible = show;
         if (!show) return;
 
-        _staminaFill.Size = new Vector2(Mathf.Round(16 * me.Stamina / me.MaxStamina), _staminaFill.Size.Y);
+        float fullWidth = _staminaBar.GetNode<ColorRect>("Back").Size.X;
+        _staminaFill.Size = new Vector2(Mathf.Round(fullWidth * me.Stamina / me.MaxStamina), _staminaFill.Size.Y);
         // Blink red while exhausted so it is clear why sprinting stopped working.
         bool blinkOn = (Time.GetTicksMsec() / 200) % 2 == 0;
         _staminaFill.Color = me.IsExhausted ? (blinkOn ? ExhaustedColor : ExhaustedColor.Darkened(0.4f)) : StaminaColor;
@@ -210,19 +211,17 @@ public partial class Player : CharacterBody2D
         bool moving = Velocity.LengthSquared() > 1f;
         if (moving)
         {
-            _facing = FacingExtensions.FromDirection(input, _facing, out bool flip, _sprite.FlipH);
-            _sprite.FlipH = flip;
+            _facing = FacingExtensions.FromDirection(input, _facing);
             bool sprinting = state?.GetPlayer(PlayerId)?.IsSprinting == true;
-            _walkTime += delta * (sprinting ? 1.6f : 1f); // hop faster while sprinting
+            _walkTime += delta * (sprinting ? 1.6f : 1f); // legs move faster while sprinting
         }
         else
         {
             _walkTime = 0;
         }
 
-        _sprite.Frame = Look * _sprite.Hframes + (int)_facing;
-        // Tiny hop while walking - cheap but readable "animation".
-        _sprite.Position = new Vector2(0, -Mathf.Round(Mathf.Abs(Mathf.Sin(_walkTime * 14f)) * 1.5f));
+        // employee.png: 4 walk rows per look (see LpcSheet)
+        _sprite.Frame = LpcSheet.Walk(Look, 4, _facing, _walkTime, moving);
 
         var me = state?.GetPlayer(PlayerId);
         UpdateStamina(me);
@@ -231,7 +230,7 @@ public partial class Player : CharacterBody2D
         if (order != null)
         {
             _carryIcon.Frame = (int)Icons.ForItem(order.Item);
-            _carryIcon.Position = new Vector2(0, -30 + _sprite.Position.Y);
+            _carryIcon.Position = new Vector2(0, -58);
         }
     }
 }

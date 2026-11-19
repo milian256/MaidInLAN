@@ -10,10 +10,10 @@ committed. Replace any PNG with hand-drawn art (Aseprite, LibreSprite, Krita...)
 you keep the same frame size and frame order, then stop regenerating that file.
 
 Conventions (match the Godot scenes):
-  * 3/4 top-down view, square 16 x 16 px floor tiles.
+  * 3/4 top-down view, square 32 x 32 px floor tiles; the back wall is 2 tiles (64 px) tall.
   * Objects show their top face and their front face. Each frame is drawn so that its
     bottom-centre pixel is the point where the object stands on the floor (its "anchor").
-  * Character frames are 16 x 24 px; the feet are at pixel (8, 23).
+  * Characters are NOT made here: see tools/build_characters.py (LPC layers, 64x64 frames).
 """
 import math
 import os
@@ -54,7 +54,6 @@ PAL = {
     "white": c("f4ece4"), "white_shade": c("c9bfb7"),
 }
 
-TILE = 16
 
 
 def hash01(x, y, seed=0):
@@ -101,7 +100,24 @@ def sheet_of(frames, w, h):
     return sheet
 
 
-# ---------------------------------------------------------------- floor tiles (16x16)
+# ---------------------------------------------------------------- 32 px environment
+TILE = 32
+
+
+def gradient(c1, c2, t):
+    t = max(0.0, min(1.0, t))
+    return tuple(int(c1[i] * (1 - t) + c2[i] * t) for i in range(3)) + (255,)
+
+
+def ellipse(img, box_, fill, outline=None):
+    ImageDraw.Draw(img).ellipse(box_, fill=fill, outline=outline)
+
+
+def line(img, pts, col, width=1):
+    ImageDraw.Draw(img).line(pts, fill=col, width=width)
+
+
+# ---------------------------------------------------------------- floor tiles (32x32)
 def floor_tile(fn):
     img = Image.new("RGBA", (TILE, TILE), (0, 0, 0, 0))
     rect(img, 0, 0, TILE - 1, TILE - 1, fn)
@@ -110,41 +126,66 @@ def floor_tile(fn):
 
 def wood(variant):
     def fn(x, y):
-        plank = y // 4
-        if y % 4 == 3:
+        plank = y // 8
+        yy = y % 8
+        if yy == 7:
             return PAL["wood_seam"]
-        joint = (plank * 5 + variant * 9) % 16
+        joint = (plank * 13 + variant * 19) % 32
         if x == joint:
             return PAL["wood_seam"]
+        if x == (joint + 1) % 32:
+            return shade(PAL["wood_a"], 1.12)
         base = PAL["wood_a"] if (plank + variant) % 2 == 0 else PAL["wood_b"]
-        return shade(base, 0.92) if hash01(x, y, 3 + variant) > 0.93 else base
+        if yy == 0:
+            base = shade(base, 1.1)  # top edge of each plank catches light
+        grain = hash01((x + plank * 7) // 5, plank, 3 + variant)
+        if grain > 0.82 and yy in (2, 5):
+            return shade(base, 0.9)  # grain streaks
+        if hash01(x, y, 9 + variant) > 0.97:
+            return shade(base, 0.85)
+        return base
     return fn
 
 
 def carpet(variant):
     def fn(x, y):
-        if (x + y * 2 + variant * 4) % 8 == 0 and y % 2 == 0:
+        # a subtle diamond pattern, like a gaming-centre carpet
+        dx, dy = (x + variant * 8) % 16 - 8, y % 16 - 8
+        if abs(dx) + abs(dy) == 6:
             return PAL["carpet_dot"]
-        return PAL["carpet_dark"] if hash01(x, y, 11 + variant) > 0.9 else PAL["carpet"]
+        if abs(dx) + abs(dy) <= 1:
+            return c("5a4888")
+        return PAL["carpet_dark"] if hash01(x, y, 11 + variant) > 0.92 else PAL["carpet"]
     return fn
 
 
 def checker(x, y):
-    if x % 8 == 7 or y % 8 == 7:
+    if x % 16 == 15 or y % 16 == 15:
         return PAL["grout"]
-    return PAL["tile_a"] if (x // 8 + y // 8) % 2 == 0 else PAL["tile_b"]
+    base = PAL["tile_a"] if (x // 16 + y // 16) % 2 == 0 else PAL["tile_b"]
+    if x % 16 == 0 or y % 16 == 0:
+        return shade(base, 1.12)
+    return base
 
 
 def tech(x, y):
-    if x == 0 or y == 0:
+    if x in (0, 31) or y in (0, 31):
         return PAL["tech_line"]
-    if x == 8 and hash01(x, y, 5) > 0.5:
-        return shade(PAL["tech_line"], 0.8)
+    if 10 <= x <= 21 and y in (12, 15, 18):
+        return c("1d1a28")  # floor vent
+    if (x, y) in ((3, 3), (28, 3), (3, 28), (28, 28)):
+        return PAL["metal_light"]  # screws
     return PAL["tech"]
 
 
 def mat(x, y):
-    return PAL["mat_edge"] if x in (0, 15) or y in (0, 15) else PAL["mat"]
+    if x in (0, 31) or y in (0, 31):
+        return PAL["outline"]
+    if x in (2, 29) or y in (2, 29):
+        return PAL["mat_edge"]
+    if (y // 3) % 2 == 0 and 4 <= y <= 27:
+        return shade(PAL["mat"], 1.1)
+    return PAL["mat"]
 
 
 def make_floor():
@@ -152,28 +193,36 @@ def make_floor():
     save(sheet_of([floor_tile(f) for f in tiles], TILE, TILE), "tiles/floor.png")
 
 
-# ---------------------------------------------------------------- walls
-# The back wall is 3 tiles (48 px) tall: we see its front face. Side and bottom walls are seen
-# from above as thin "cap" strips.
-WALL_H = 48
+# ---------------------------------------------------------------- walls (back wall: 2 tiles = 64 px tall)
+WALL_H = 64
 
 
 def wall_face(width, deco=None):
-    """Draws a back-wall strip `width` px wide and 48 px tall."""
     img = Image.new("RGBA", (width, WALL_H), (0, 0, 0, 0))
 
     def fn(x, y):
-        if y < 4:
-            return PAL["wall_cap"]
-        if y == 4:
+        if y < 7:
+            return shade(PAL["wall_cap"], 1.15) if y < 2 else PAL["wall_cap"]
+        if y == 7:
             return PAL["outline"]
-        if y >= WALL_H - 3:
-            return PAL["base"]
-        col = PAL["wainscot_l"] if y >= WALL_H - 15 else PAL["wall_l"]
-        if y == WALL_H - 16:
-            col = PAL["trim"]
-        if y < WALL_H - 16 and x % 16 == 15:
-            col = shade(col, 0.92)  # subtle panel seams
+        if y >= WALL_H - 4:
+            return PAL["base"] if y > WALL_H - 4 else shade(PAL["base"], 1.4)
+        if y >= WALL_H - 22:
+            col = PAL["wainscot_l"]
+            # inset wainscot panels
+            px = x % 32
+            if y in (WALL_H - 19, WALL_H - 7) and 3 <= px <= 28:
+                col = shade(col, 0.85)
+            if px in (3, 28) and WALL_H - 19 <= y <= WALL_H - 7:
+                col = shade(col, 0.85)
+        else:
+            col = PAL["wall_l"]
+            if y < 12:
+                col = shade(col, 0.9)  # shadow under the cap
+            if x % 32 == 31:
+                col = shade(col, 0.9)
+        if y in (WALL_H - 23, WALL_H - 22):
+            col = PAL["trim"] if y == WALL_H - 23 else shade(PAL["trim"], 0.8)
         if deco:
             d = deco(x, y, width)
             if d is not None:
@@ -184,203 +233,321 @@ def wall_face(width, deco=None):
 
 
 def deco_window(x, y, w):
-    if 4 <= x <= w - 5 and 9 <= y <= 30:
-        if x in (4, w - 5) or y in (9, 30) or x in (w // 2 - 1, w // 2):
+    if 6 <= x <= w - 7 and 12 <= y <= 40:
+        if x in (6, w - 7) or y in (12, 40) or x == w // 2:
             return PAL["base"]
-        t = (y - 10) / 20
-        sky = tuple(int(PAL["sky_top"][i] * (1 - t) + PAL["sky_bot"][i] * t) for i in range(3)) + (255,)
-        skyline = 30 - 7 * hash01((x - 4) // 4, 1, 7)
+        if y == 13 or x == 7:
+            return PAL["trim"]
+        sky = gradient(PAL["sky_top"], PAL["sky_bot"], (y - 13) / 27)
+        skyline = 40 - 12 * hash01((x - 6) // 5, 1, 7)
         if y > skyline:
-            return PAL["lit"] if hash01(x, y, 9) > 0.8 else PAL["city"]
+            return PAL["lit"] if (x % 3 == 0 and y % 3 == 0 and hash01(x, y, 9) > 0.5) else PAL["city"]
         if hash01(x, y, 2) > 0.985:
             return PAL["white"]
+        if (x - 40) ** 2 + (y - 20) ** 2 < 10 and w == 64:
+            return c("f4e7c0")  # the moon
         return sky
+    if 4 <= x <= w - 5 and y == 41:
+        return PAL["trim"]  # window sill
     return None
 
 
 def deco_poster(x, y, w):
-    if 3 <= x <= 12 and 10 <= y <= 27:
-        if x in (3, 12) or y in (10, 27):
+    if 6 <= x <= 25 and 12 <= y <= 40:
+        if x in (6, 25) or y in (12, 40):
             return PAL["base"]
-        if y < 13:
-            return PAL["neon_cyan"]
-        if y > 26 - (5 - abs(x - 7.5)) * 2:
+        if y < 18:
+            return PAL["neon_cyan"] if not (8 <= x <= 23 and y in (14, 15)) else PAL["base"]  # title bar
+        horizon = 38 - (9 - abs(x - 15.5)) * 1.6
+        if y > horizon:
             return PAL["counter_panel"]
-        return PAL["orange"]
+        if (x - 19) ** 2 + (y - 24) ** 2 < 9:
+            return PAL["yellow"]
+        return gradient(PAL["orange"], PAL["neon_pink"], (y - 18) / 20)
     return None
 
 
-def deco_neon(x, y, w):
-    cx, cy = w / 2 - 0.5, 19
-    xx, yy = (x - cx) / 7.0, -(y - cy) / 7.0
-    val = (xx * xx + yy * yy - 1) ** 3 - xx * xx * yy ** 3
-    if -0.25 < val < 0.12:
-        return PAL["neon_pink"]
-    if -0.6 < val < 0.45 and abs(x - cx) < 10:
-        return PAL["neon_pink_glow"]
+def neon_shape(x, y, w, inside):
+    """Draws a neon tube along the outline of a shape given by inside(x, y) (with a soft glow)."""
+    if inside(x, y) and not all(inside(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+        return "tube"
+    for r in (1, 2):
+        if any(inside(x + dx, y + dy) != inside(x, y) for dx in (-r, 0, r) for dy in (-r, 0, r)):
+            return "glow" if r == 1 else "halo"
     return None
+
+
+def deco_neon_heart(x, y, w):
+    def inside(px, py):
+        xx, yy = (px - w / 2 + 0.5) / 11.0, -(py - 26) / 11.0
+        return (xx * xx + yy * yy - 1) ** 3 - xx * xx * yy ** 3 < 0
+    kind = neon_shape(x, y, w, inside)
+    return {"tube": PAL["neon_pink"], "glow": PAL["neon_pink_glow"], "halo": c("6a3d6a")}.get(kind)
+
+
+def deco_neon_pad(x, y, w):
+    def inside(px, py):
+        cx = w / 2
+        body = abs(px - cx) <= 14 and 18 <= py <= 32
+        left = (px - (cx - 12)) ** 2 + (py - 32) ** 2 <= 30
+        right = (px - (cx + 12)) ** 2 + (py - 32) ** 2 <= 30
+        return body or left or right
+    kind = neon_shape(x, y, w, inside)
+    cx = w / 2
+    if kind == "tube":
+        return PAL["neon_cyan"]
+    if abs(x - (cx - 9)) <= 3 and y == 24 or x == cx - 9 and abs(y - 24) <= 3:
+        return PAL["neon_cyan"]  # d-pad
+    if (x, y) in ((int(cx + 8), 22), (int(cx + 11), 25), (int(cx + 5), 25), (int(cx + 8), 28)):
+        return PAL["neon_pink"]  # buttons
+    return {"glow": c("2f6f88"), "halo": c("2c4060")}.get(kind)
 
 
 def deco_door(x, y, w):
-    if 3 <= x <= w - 4 and y >= 10:
-        if x in (3, w - 4) or y == 10:
+    if 4 <= x <= w - 5 and y >= 14:
+        if x in (4, w - 5) or y == 14:
             return PAL["base"]
-        if 14 <= y <= 22 and 8 <= x <= w - 9:
-            return PAL["sky_bot"]
-        if x == w // 2:
-            return PAL["desk_dark"]  # gap between the two door leaves
-        if y == 30 and x in (w // 2 - 3, w // 2 + 2):
-            return PAL["orange"]  # handles
+        if x == w // 2 or x == w // 2 - 1:
+            return PAL["desk_dark"]  # gap between the two leaves
+        if 20 <= y <= 36 and (9 <= x <= w // 2 - 5 or w // 2 + 4 <= x <= w - 10):
+            return gradient(PAL["sky_bot"], PAL["sky_top"], (y - 20) / 16)  # glass
+        if 42 <= y <= 44 and x in (w // 2 - 4, w // 2 - 3, w // 2 + 2, w // 2 + 3):
+            return PAL["yellow"]  # handles
+        return PAL["desk_side"] if (x // 3) % 2 else shade(PAL["desk_side"], 1.08)
+    if w // 2 - 10 <= x <= w // 2 + 9 and 8 <= y <= 12:
+        if y in (8, 12) or x in (w // 2 - 10, w // 2 + 9):
+            return PAL["base"]
+        return PAL["green"] if (x // 2) % 2 else c("8af0a0")  # "OPEN" sign
+    return None
+
+
+def deco_menu(x, y, w):
+    if 6 <= x <= w - 7 and 10 <= y <= 40:
+        if x in (6, w - 7) or y in (10, 40):
+            return PAL["desk_side"]
+        if 13 <= y <= 15:
+            return PAL["white"] if 20 <= x <= w - 21 and x % 3 != 2 else c("2a2a2a")  # "MENU"
+        row = (y - 18) // 6
+        if 0 <= row < 4 and (y - 18) % 6 < 4:
+            if 10 <= x <= 13:
+                return [PAL["orange"], PAL["red"], PAL["yellow"], PAL["neon_cyan"]][row]  # item icon
+            if 16 <= x <= w - 22 and (y - 18) % 6 == 1:
+                return c("bcbcbc")  # item name
+            if w - 18 <= x <= w - 11 and (y - 18) % 6 == 1:
+                return PAL["yellow"]  # price
+        return c("2a2a2a")
+    return None
+
+
+def deco_shelf(x, y, w):
+    if 3 <= x <= 28 and y == 30:
         return PAL["desk_side"]
-    if w // 2 - 4 <= x <= w // 2 + 3 and 6 <= y <= 8:
-        return PAL["green"]  # entrance lamp
+    if 3 <= x <= 28 and y == 31:
+        return PAL["desk_dark"]
+    if 6 <= x <= 11 and 22 <= y <= 29:
+        return PAL["pot"] if y >= 25 else (PAL["leaf"] if (x + y) % 2 else PAL["leaf_dark"])
+    if 16 <= x <= 19 and 21 <= y <= 29:
+        return [PAL["neon_pink"], PAL["yellow"], PAL["neon_cyan"]][(y - 21) // 3]  # game boxes
+    if 21 <= x <= 25 and 23 <= y <= 29:
+        return c("3fa7d6") if y < 27 else PAL["white"]  # a little figure
     return None
 
 
 def make_walls():
-    """Atlas of 16x16 tiles, 13 columns x 3 rows. See docs/ASSETS.md for the layout."""
-    atlas = Image.new("RGBA", (16 * 13, 48), (0, 0, 0, 0))
-    atlas.alpha_composite(wall_face(16), (0, 0))                     # col 0: plain
-    atlas.alpha_composite(wall_face(32, deco_window), (16, 0))       # col 1-2: window
-    atlas.alpha_composite(wall_face(16, deco_poster), (48, 0))       # col 3: poster
-    atlas.alpha_composite(wall_face(32, deco_neon), (64, 0))         # col 4-5: neon heart
-    atlas.alpha_composite(wall_face(32, deco_door), (96, 0))         # col 6-7: door
-    # col 8-12, row 0: side/bottom wall caps seen from above
+    """32x32 tiles. Back wall pieces: columns 0-12, rows 0-1 (plain, window x2, poster, neon heart x2,
+    door x2, menu board x2, neon gamepad x2, shelf). Wall caps seen from above, row 0: columns 13-17
+    (left side, right side, bottom, bottom-left corner, bottom-right corner)."""
+    atlas = Image.new("RGBA", (32 * 18, 64), (0, 0, 0, 0))
+    col = 0
+    for width, deco in [(32, None), (64, deco_window), (32, deco_poster), (64, deco_neon_heart),
+                        (64, deco_door), (64, deco_menu), (64, deco_neon_pad), (32, deco_shelf)]:
+        atlas.alpha_composite(wall_face(width, deco), (col * 32, 0))
+        col += width // 32
+    assert col == 13
     cap, edge = PAL["wall_cap"], PAL["outline"]
-    side_l = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    rect(side_l, 10, 0, 15, 15, cap); rect(side_l, 15, 0, 15, 15, edge); rect(side_l, 10, 0, 10, 15, edge)
-    side_r = side_l.transpose(Image.FLIP_LEFT_RIGHT)
-    bottom = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    rect(bottom, 0, 0, 15, 5, cap); rect(bottom, 0, 0, 15, 0, edge); rect(bottom, 0, 5, 15, 5, edge)
-    corner_l = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    rect(corner_l, 10, 0, 15, 5, cap); rect(corner_l, 10, 0, 10, 5, edge); rect(corner_l, 10, 5, 15, 5, edge)
-    corner_r = corner_l.transpose(Image.FLIP_LEFT_RIGHT)
-    for i, t in enumerate([side_l, side_r, bottom, corner_l, corner_r]):
-        atlas.alpha_composite(t, (16 * (8 + i), 0))
+
+    def cap_tile(kind):
+        t = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+        if kind in ("left", "corner_left"):
+            rect(t, 20, 0, 31, 31 if kind == "left" else 11, cap)
+            rect(t, 20, 0, 20, 31 if kind == "left" else 11, edge)
+            rect(t, 31, 0, 31, 31 if kind == "left" else 11, shade(cap, 0.8))
+        if kind in ("bottom", "corner_left", "corner_right"):
+            x0, x1 = (20, 31) if kind == "corner_left" else (0, 11) if kind == "corner_right" else (0, 31)
+            rect(t, x0, 0, x1, 11, cap)
+            rect(t, x0, 11, x1, 11, edge)
+            rect(t, x0, 0, x1, 0, shade(cap, 0.8))
+        return t
+    left = cap_tile("left")
+    tiles = [left, left.transpose(Image.FLIP_LEFT_RIGHT), cap_tile("bottom"), cap_tile("corner_left"),
+             cap_tile("corner_left").transpose(Image.FLIP_LEFT_RIGHT)]
+    for i, t in enumerate(tiles):
+        atlas.alpha_composite(t, (32 * (13 + i), 0))
     save(atlas, "tiles/walls.png")
 
 
 # ---------------------------------------------------------------- furniture
-# Every frame is drawn so that the bottom-centre pixel is where the object stands on the floor.
+# Every frame is drawn so that its bottom-centre pixel is where the object stands on the floor.
 
 def screen_pattern(kind, frame):
+    """A 36x25 screen. x, y are local screen coordinates."""
     def fn(x, y):
         if kind == "off":
-            return PAL["screen_off"]
+            return c("191623") if (x - y) % 13 else c("26223a")  # dark with a faint reflection
         if kind == "broken":
-            if y % 3 == 0 and 2 < (x + y) % 9 < 7:
-                return PAL["white"]
+            if 3 <= y <= 7 and 3 <= x <= 7 and (x in (4, 6) and y == 4 or y == 6 and 4 <= x <= 6 or (x, y) == (3, 7) or (x, y) == (7, 7)):
+                return PAL["white"]  # ":(" face
+            if y in (11, 14, 17, 20) and 3 <= x <= 3 + int(28 * hash01(y, 1, 5)):
+                return c("cfd8ff")
             return PAL["screen_blue"]
-        # a tiny "game": sky, hills, a little hero that moves between frames
-        if y > 13:
-            return c("6bdc7a") if (x + frame) % 3 else c("4fae5c")
-        if y > 11:
-            return c("e0864a") if hash01(x, 1, 3) > 0.5 else c("6bdc7a")
-        if (x - 10 - frame) in (0, 1) and y in (10, 11):
-            return PAL["neon_pink"]
-        return c("3fa7d6") if y > 7 else c("5fd3ff")
+        # a small platformer: sky, clouds, hills, ground, hero, coin
+        if y >= 21:
+            return c("8a5a3c") if y > 22 else c("6bdc7a")
+        hill = 21 - 6 * abs(((x + frame * 2) % 24) - 12) / 12
+        if y > hill + 2:
+            return c("3f9e5c")
+        hero_x = 10 + frame
+        if hero_x <= x <= hero_x + 2 and 17 <= y <= 20:
+            return PAL["neon_pink"] if y < 19 else c("2b2a3a")
+        if (x - 26) ** 2 + (y - 12 + frame % 2) ** 2 <= 2:
+            return PAL["yellow"]
+        if 4 <= x - (frame * 3) % 30 <= 9 and 5 <= y <= 6:
+            return PAL["white"]
+        return gradient(c("5fd3ff"), c("3fa7d6"), y / 20)
     return fn
 
 
 def draw_station(kind, frame, level=1):
-    """level 1 = basic, 2 = RGB setup (light strip, glowing keys), 3 = pro rig (gold accents, underglow)."""
-    img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))
-    if level >= 3 and kind != "off":
-        rect(img, 4, 34, 27, 39, (170, 80, 255, 70))  # purple underglow on the floor
-    # legs, then desk (top face + front panel)
-    rect(img, 2, 33, 3, 39, PAL["desk_dark"]); rect(img, 28, 33, 29, 39, PAL["desk_dark"])
-    box(img, 1, 30, 22, 8, 4, PAL["desk_top"], PAL["desk_side"])
-    # PC tower on the right with RGB stripe
-    box(img, 25, 30, 9, 2, 13, PAL["metal_light"], PAL["metal"],
-        front_fn=lambda x, y: (PAL["neon_pink"] if kind != "off" and x == 27 else PAL["metal"]))
-    # monitor: stand, bezel, screen
-    rect(img, 13, 18, 16, 23, PAL["metal_dark"])
-    rect(img, 10, 23, 19, 24, PAL["metal_dark"])
-    box(img, 3, 23, 2, 1, 16, PAL["metal_light"], PAL["metal_dark"])
-    rect(img, 5, 5, 21, 16, lambda x, y: screen_pattern(kind, frame)(x - 5, y - 4))
-    # keyboard + mouse on the desk
-    rect(img, 7, 26, 20, 28, lambda x, y: PAL["neon_cyan"] if kind == "ok" and (x + y + frame) % 4 == 0
-         else PAL["metal"])
-    outline_rect(img, 7, 26, 20, 28, PAL["metal_dark"])
-    rect(img, 23, 26, 24, 28, PAL["metal_light"])
+    img = Image.new("RGBA", (64, 96), (0, 0, 0, 0))
+    on = kind != "off"
+    if level >= 3 and on:
+        ellipse(img, [6, 86, 57, 95], fill=(170, 80, 255, 70))  # purple underglow on the floor
+    # desk legs, top, front
+    for lx in (4, 56):
+        rect(img, lx, 84, lx + 3, 95, PAL["desk_dark"])
+        rect(img, lx, 84, lx, 95, shade(PAL["desk_dark"], 1.3))
+    box(img, 1, 62, 60, 16, 10, PAL["desk_top"], PAL["desk_side"],
+        top_fn=lambda x, y: shade(PAL["desk_top"], 1.12) if y == 60 else (PAL["desk_top"] if (x + y * 3) % 23 else shade(PAL["desk_top"], 0.92)))
+    rect(img, 22, 78, 41, 83, shade(PAL["desk_side"], 0.85))  # drawer
+    rect(img, 30, 80, 33, 80, PAL["metal_light"])
+    # PC tower (right) with fan and RGB
+    box(img, 50, 60, 34, 4, 36, PAL["metal_light"], PAL["metal"],
+        front_fn=lambda x, y: (PAL["neon_pink"] if on and x == 52 else
+                               PAL["metal_dark"] if (x - 55) ** 2 + (y - 48) ** 2 <= 9 and not ((x - 55) ** 2 + (y - 48) ** 2 <= 2) else
+                               PAL["metal"]))
+    if on:
+        img.putpixel((57, 66), PAL["green"])  # power LED
+    # monitor: foot, neck, bezel, screen
+    rect(img, 22, 62, 41, 64, PAL["metal_dark"])
+    rect(img, 29, 52, 34, 62, PAL["metal"])
+    box(img, 10, 49, 22, 2, 30, PAL["metal_light"], PAL["metal_dark"])
+    rect(img, 12, 26, 47, 50, lambda x, y: screen_pattern(kind, frame)(x - 12, y - 26))
+    if on:
+        rect(img, 12, 26, 47, 26, shade(PAL["metal_dark"], 1.6))  # bezel highlight
+    # keyboard + mouse
+    rect(img, 16, 66, 44, 71, lambda x, y: (PAL["neon_cyan"] if kind == "ok" and level < 2 and (x + y + frame) % 5 == 0 else
+                                             gradient(PAL["neon_pink"], PAL["neon_cyan"], (x - 16) / 28) if on and level >= 2 and (x + y) % 2 == 0 else
+                                             PAL["metal"]))
+    outline_rect(img, 16, 66, 44, 71, PAL["metal_dark"])
+    rect(img, 6, 67, 9, 71, PAL["metal_light"])
+    rect(img, 6, 67, 9, 67, PAL["white"])
+    # a can of energy drink
+    rect(img, 47, 64, 49, 70, PAL["green"])
+    rect(img, 47, 64, 49, 64, PAL["steel"])
     if level >= 2:
-        # light strip along the desk edge, alternating cyan/pink
-        rect(img, 2, 31, 29, 31, lambda x, y: (PAL["neon_cyan"] if x % 4 < 2 else PAL["neon_pink"]) if kind != "off"
-             else PAL["desk_dark"])
+        rect(img, 2, 76, 61, 76, lambda x, y: (PAL["neon_cyan"] if (x // 3) % 2 else PAL["neon_pink"]) if on else PAL["desk_dark"])
     if level >= 3:
-        rect(img, 4, 2, 22, 2, PAL["yellow"])     # gold monitor top
-        rect(img, 26, 12, 29, 12, PAL["yellow"])  # gold tower band
-        rect(img, 26, 18, 29, 18, PAL["yellow"])
+        rect(img, 10, 22, 49, 22, PAL["yellow"])   # gold monitor top
+        rect(img, 50, 34, 60, 34, PAL["yellow"])   # gold tower top
+        rect(img, 51, 56, 59, 56, PAL["yellow"])
     return img
 
 
 def make_station():
     # rows = upgrade level 1..3; columns = game A, game B, broken, off
-    sheet = Image.new("RGBA", (32 * 4, 40 * 3), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (64 * 4, 96 * 3), (0, 0, 0, 0))
     for level in (1, 2, 3):
-        frames = [draw_station("ok", 0, level), draw_station("ok", 2, level),
+        frames = [draw_station("ok", 0, level), draw_station("ok", 3, level),
                   draw_station("broken", 0, level), draw_station("off", 0, level)]
-        sheet.alpha_composite(sheet_of(frames, 32, 40), (0, 40 * (level - 1)))
+        sheet.alpha_composite(sheet_of(frames, 64, 96), (0, 96 * (level - 1)))
     save(sheet, "objects/station.png")
 
-    # gaming chair seen from behind (the customer sits facing the monitor, away from us)
-    chair = Image.new("RGBA", (16, 20), (0, 0, 0, 0))
-    rect(chair, 7, 15, 8, 17, PAL["metal_dark"])                  # gas spring
-    rect(chair, 2, 18, 13, 19, PAL["metal_dark"])                 # wheel base
-    rect(chair, 1, 13, 14, 15, PAL["chair_side"])                 # seat edges / armrests
-    outline_rect(chair, 1, 13, 14, 15)
-    rect(chair, 3, 7, 12, 14, lambda x, y: PAL["orange"] if x in (5, 10) and y > 7 else
-         (shade(PAL["chair"], 1.3) if y == 7 else PAL["chair"]))  # backrest with racing stripes
-    outline_rect(chair, 3, 7, 12, 14)
+    # gaming chair seen from behind (the customer sits facing the monitor)
+    chair = Image.new("RGBA", (32, 48), (0, 0, 0, 0))
+    for wx in (4, 10, 16, 21, 27):
+        rect(chair, wx - 1, 45, wx + 1, 47, PAL["outline"])  # wheels
+    rect(chair, 4, 42, 27, 44, PAL["metal_dark"])          # star base
+    rect(chair, 15, 34, 16, 41, PAL["metal"])              # gas spring
+    rect(chair, 3, 28, 28, 34, PAL["chair_side"])          # seat + armrests
+    outline_rect(chair, 3, 28, 28, 34)
+    rect(chair, 1, 22, 4, 30, PAL["chair_side"])           # armrests
+    rect(chair, 27, 22, 30, 30, PAL["chair_side"])
+    # a low backrest, so the head and shoulders of the person sitting on it stay visible
+    rect(chair, 6, 18, 25, 31, lambda x, y: PAL["orange"] if x in (11, 20) and y > 20 else
+         shade(PAL["chair"], 1.25) if y == 18 or x == 6 else PAL["chair"])
+    outline_rect(chair, 6, 18, 25, 31)
+    rect(chair, 13, 22, 18, 25, PAL["neon_pink"])          # logo
     save(chair, "objects/chair.png")
 
 
 def make_counter():
     def base():
-        img = Image.new("RGBA", (16, 32), (0, 0, 0, 0))
-        box(img, 0, 15, 10, 9, 13, PAL["counter_top"], PAL["counter_panel"], outline=False)
-        rect(img, 0, 19, 15, 19, PAL["orange"])                     # warm light strip
-        rect(img, 0, 20, 15, 20, PAL["orange_dark"])
-        rect(img, 0, 31, 15, 31, PAL["counter_panel_dark"])
-        rect(img, 0, 10, 15, 10, shade(PAL["counter_top"], 1.15))
+        img = Image.new("RGBA", (32, 80), (0, 0, 0, 0))
+        box(img, 0, 31, 40, 16, 24, PAL["counter_top"], PAL["counter_panel"], outline=False,
+            top_fn=lambda x, y: shade(PAL["counter_top"], 1.15) if y in (40, 41) else
+            PAL["counter_top"] if (x * 2 + y) % 19 else shade(PAL["counter_top"], 0.93),
+            front_fn=lambda x, y: PAL["counter_panel_dark"] if x in (0, 31) or (y - 56) % 12 == 11 else PAL["counter_panel"])
+        rect(img, 0, 56, 31, 57, PAL["orange"])        # warm LED strip under the counter top
+        rect(img, 0, 58, 31, 58, PAL["orange_dark"])
+        rect(img, 0, 79, 31, 79, PAL["outline"])
         return img
 
-    frames = []
-    img = base()  # 0: plain
+    frames = [base()]                                 # 0: plain (pick-up area)
+    img = base()                                      # 1: coffee machine
+    box(img, 3, 28, 6, 4, 34, PAL["steel"], PAL["steel_dark"],
+        front_fn=lambda x, y: PAL["metal_dark"] if 8 <= y <= 18 and 6 <= x <= 25 else
+        PAL["neon_cyan"] if y == 12 and 9 <= x <= 14 else PAL["steel_dark"])
+    rect(img, 12, 28, 19, 31, PAL["metal_dark"])      # spout
+    rect(img, 13, 37, 18, 43, PAL["white"])           # cup
+    rect(img, 13, 37, 18, 38, c("6b3e2a"))
     frames.append(img)
-    img = base()  # 1: coffee machine
-    box(img, 2, 12, 1, 2, 12, PAL["steel"], PAL["steel_dark"])
-    rect(img, 6, 11, 8, 13, PAL["white"])
-    rect(img, 4, 4, 10, 5, PAL["metal_dark"])
+    img = base()                                      # 2: soda fountain
+    box(img, 2, 29, 10, 4, 30, PAL["metal_light"], PAL["metal"],
+        front_fn=lambda x, y: [PAL["red"], PAL["neon_cyan"], PAL["yellow"]][(x - 2) // 9 % 3]
+        if 16 <= y <= 24 and (x - 2) % 9 not in (0, 8) else PAL["metal"])
+    for nx in (7, 16, 25):
+        rect(img, nx - 1, 28, nx, 32, PAL["metal_dark"])
     frames.append(img)
-    img = base()  # 2: soda fountain
-    box(img, 2, 13, 2, 2, 11, PAL["metal_light"], PAL["metal"],
-        front_fn=lambda x, y: [PAL["red"], PAL["neon_cyan"], PAL["yellow"]][(x - 2) // 4 % 3] if 5 <= y <= 8 else PAL["metal"])
+    img = base()                                      # 3: snack display (glass case)
+    box(img, 2, 29, 16, 3, 22, c("d8eef8", 255), c("a9d0e2", 255),
+        front_fn=lambda x, y: [PAL["orange"], PAL["red"], PAL["yellow"], PAL["leaf"]][(x // 6) % 4]
+        if (y - 22) % 7 < 4 and 3 <= x <= 28 else c("bfe0ee"))
     frames.append(img)
-    img = base()  # 3: snack display
-    box(img, 1, 14, 4, 2, 10, c("cfe6f2"), c("a9d0e2"),
-        front_fn=lambda x, y: [PAL["orange"], PAL["red"], PAL["yellow"], PAL["leaf"]][(x // 3) % 4] if y >= 9 else c("a9d0e2"))
-    frames.append(img)
-    save(sheet_of(frames, 16, 32), "objects/counter.png")
+    save(sheet_of(frames, 32, 80), "objects/counter.png")
 
 
 def draw_rack(router, leds):
-    img = Image.new("RGBA", (16, 40), (0, 0, 0, 0))
+    img = Image.new("RGBA", (32, 96), (0, 0, 0, 0))
     led_cols = {"a": [PAL["green"], PAL["neon_cyan"]], "b": [PAL["neon_cyan"], PAL["green"]],
                 "bad": [PAL["red"], PAL["metal_dark"]]}[leds]
 
     def front(x, y):
-        if y % 5 == 0:
+        unit, uy = (y - 24) // 12, (y - 24) % 12
+        if uy == 0:
             return PAL["metal_dark"]
-        if y % 5 == 2 and x % 3 == 0:
-            return led_cols[(x // 3 + y // 5) % 2]
+        if uy in (3, 4) and 5 <= x <= 26 and x % 4 == 1:
+            return led_cols[(x // 4 + unit) % 2]
+        if uy in (7, 8, 9) and 5 <= x <= 26 and x % 2 == 0:
+            return c("1d1a28")  # vents
+        if x in (2, 29):
+            return PAL["metal_light"]
         return PAL["metal"]
-    box(img, 1, 14, 6, 3, 33, PAL["metal_light"], PAL["metal"], front_fn=front)
+    box(img, 1, 30, 16, 8, 72, PAL["metal_light"], PAL["metal"], front_fn=front)
     if router:
-        box(img, 3, 12, 2, 2, 3, PAL["metal_dark"], PAL["metal_dark"],
-            front_fn=lambda x, y: led_cols[0] if x % 2 == 0 else PAL["metal_dark"])
-        for ax in (4, 11):
-            rect(img, ax, 0, ax, 2, PAL["outline"])
+        box(img, 5, 26, 8, 3, 5, PAL["metal_dark"], PAL["metal_dark"],
+            front_fn=lambda x, y: led_cols[0] if x % 3 == 0 and y == 13 else PAL["metal_dark"])
+        for ax in (8, 23):
+            rect(img, ax, 0, ax, 8, PAL["outline"])
             img.putpixel((ax, 0), led_cols[0])
     return img
 
@@ -388,311 +555,88 @@ def draw_rack(router, leds):
 def make_rack():
     frames = [draw_rack(False, "a"), draw_rack(False, "b"), draw_rack(True, "a"), draw_rack(True, "b"),
               draw_rack(True, "bad")]
-    save(sheet_of(frames, 16, 40), "objects/rack.png")
+    save(sheet_of(frames, 32, 96), "objects/rack.png")
 
 
 def make_decor():
     frames = []
-    for col in (c("7a5aa8"), c("d9773b")):  # 0, 1: beanbags
-        img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        d.ellipse([7, 26, 24, 39], fill=shade(col, 0.75), outline=PAL["outline"])
-        d.ellipse([9, 26, 22, 35], fill=col)
-        d.ellipse([12, 27, 16, 30], fill=shade(col, 1.2))
+    for col in (c("7a5aa8"), c("d9773b")):          # 0, 1: beanbags
+        img = Image.new("RGBA", (64, 96), (0, 0, 0, 0))
+        ellipse(img, [14, 70, 50, 95], fill=shade(col, 0.7), outline=PAL["outline"])
+        ellipse(img, [17, 68, 47, 88], fill=col)
+        ellipse(img, [22, 70, 34, 77], fill=shade(col, 1.25))
+        line(img, [(30, 78), (40, 86)], shade(col, 0.8))
         frames.append(img)
-    img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))  # 2: low table with controller + drink
-    rect(img, 7, 35, 8, 39, PAL["desk_dark"]); rect(img, 23, 35, 24, 39, PAL["desk_dark"])
-    box(img, 5, 26, 27, 6, 3, PAL["desk_top"], PAL["desk_side"])
-    rect(img, 10, 28, 15, 30, PAL["metal"]); rect(img, 9, 29, 9, 29, PAL["metal"]); rect(img, 16, 29, 16, 29, PAL["metal"])
-    rect(img, 20, 25, 22, 30, PAL["red"]); rect(img, 20, 25, 22, 25, PAL["white"])
+    img = Image.new("RGBA", (64, 96), (0, 0, 0, 0))  # 2: low table with controller, snacks and a drink
+    for lx in (14, 47):
+        rect(img, lx, 86, lx + 2, 95, PAL["desk_dark"])
+    box(img, 10, 53, 76, 8, 4, PAL["desk_top"], PAL["desk_side"])
+    rect(img, 18, 78, 29, 81, PAL["metal"]); rect(img, 16, 79, 17, 80, PAL["metal"]); rect(img, 30, 79, 31, 80, PAL["metal"])
+    rect(img, 21, 79, 21, 79, PAL["red"]); rect(img, 26, 79, 26, 79, PAL["neon_cyan"])
+    rect(img, 38, 73, 42, 81, PAL["red"]); rect(img, 38, 73, 42, 74, PAL["white"])
+    ellipse(img, [44, 77, 51, 82], fill=PAL["yellow"], outline=PAL["orange_dark"])
     frames.append(img)
-    img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))  # 3: plant
-    box(img, 11, 20, 30, 2, 8, shade(PAL["pot"], 1.15), PAL["pot"])
-    d = ImageDraw.Draw(img)
-    for (x, y, r, col) in [(12, 22, 5, PAL["leaf_dark"]), (19, 21, 5, PAL["leaf_dark"]), (16, 16, 6, PAL["leaf"]),
-                           (11, 18, 4, PAL["leaf"]), (21, 25, 3, PAL["leaf"])]:
-        d.ellipse([x - r, y - r, x + r, y + r], fill=col)
+    img = Image.new("RGBA", (64, 96), (0, 0, 0, 0))  # 3: big plant
+    box(img, 22, 41, 76, 4, 16, shade(PAL["pot"], 1.15), PAL["pot"],
+        front_fn=lambda x, y: shade(PAL["pot"], 0.85) if y in (80, 81) else PAL["pot"])
+    for (x, y, r, col) in [(24, 62, 9, PAL["leaf_dark"]), (40, 60, 9, PAL["leaf_dark"]), (32, 50, 10, PAL["leaf"]),
+                           (20, 50, 7, PAL["leaf"]), (44, 48, 7, PAL["leaf"]), (32, 38, 7, shade(PAL["leaf"], 1.15)),
+                           (26, 70, 6, PAL["leaf"]), (38, 70, 6, PAL["leaf"])]:
+        ellipse(img, [x - r, y - r, x + r, y + r], fill=col)
+    for (x0, y0, x1, y1) in [(32, 74, 32, 44), (32, 60, 22, 52), (32, 58, 43, 50)]:
+        line(img, [(x0, y0), (x1, y1)], PAL["leaf_dark"])
     frames.append(img)
-    img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))  # 4: vending machine (front faces us)
+    img = Image.new("RGBA", (64, 96), (0, 0, 0, 0))  # 4: vending machine
 
     def vend(x, y):
-        if 8 <= y <= 25 and 7 <= x <= 20:
-            if y % 4 == 0:
+        if 14 <= x <= 41 and 20 <= y <= 66:  # glass with drinks
+            if x in (14, 41) or y in (20, 66):
                 return c("cfe6f2")
-            return [PAL["red"], PAL["neon_cyan"], PAL["yellow"], PAL["leaf"]][((x // 3) + (y // 4)) % 4]
-        if 29 <= y <= 32 and 8 <= x <= 19:
-            return PAL["metal_dark"]
-        if 22 <= x <= 24 and 12 <= y <= 18:
-            return PAL["metal_dark"]
+            if (y - 21) % 9 == 8:
+                return c("8fb6cc")
+            return [PAL["red"], PAL["neon_cyan"], PAL["yellow"], PAL["leaf"], PAL["orange"]][((x - 15) // 5 + (y - 21) // 9) % 5]
+        if 44 <= x <= 49 and 30 <= y <= 50:
+            return PAL["metal_dark"] if (y - 30) % 4 else PAL["neon_cyan"]  # buttons
+        if 18 <= x <= 37 and 72 <= y <= 80:
+            return PAL["metal_dark"]   # output slot
+        if y < 18:
+            return PAL["neon_pink"] if 16 <= x <= 47 and 8 <= y <= 14 and (x + y) % 3 else c("d97aa6")
         return c("c45b8c")
-    box(img, 5, 26, 0, 4, 36, c("d97aa6"), c("c45b8c"), front_fn=vend)
+    box(img, 10, 53, 2, 4, 90, c("e08ab4"), c("c45b8c"), front_fn=vend)
     frames.append(img)
-    img = Image.new("RGBA", (32, 40), (0, 0, 0, 0))  # 5: arcade cabinet
+    img = Image.new("RGBA", (64, 96), (0, 0, 0, 0))  # 5: arcade cabinet
 
-    def cabinet_front(x, y):
-        if 2 <= y <= 5 and 8 <= x <= 23:
-            return PAL["neon_pink"] if (x + y) % 3 else PAL["yellow"]       # marquee
-        if 8 <= y <= 19 and 9 <= x <= 22:
-            return screen_pattern("ok", 1)(x - 9, y - 6)                    # game screen
-        if 22 <= y <= 24 and 9 <= x <= 22:
-            return PAL["metal_dark"]                                         # control panel
-        if y == 23 and x in (12, 18):
-            return PAL["red"]                                                # buttons
-        return c("4a2b7a")
-    box(img, 6, 25, 0, 2, 38, c("6a4aa8"), c("4a2b7a"), front_fn=cabinet_front)
+    def cabinet(x, y):
+        if 14 <= x <= 49 and 6 <= y <= 15:
+            return PAL["neon_pink"] if (x + y) % 3 else PAL["yellow"]          # marquee
+        if 16 <= x <= 47 and 20 <= y <= 47:
+            return screen_pattern("ok", 2)(int((x - 16) * 36 / 32), y - 22)    # screen
+        if 14 <= x <= 49 and 52 <= y <= 58:
+            return PAL["metal_dark"]                                            # control panel
+        if y == 55 and x in (22, 23, 38, 41, 44):
+            return PAL["red"] if x < 30 else PAL["neon_cyan"]
+        if 26 <= x <= 37 and 70 <= y <= 78:
+            return PAL["metal_dark"] if (x + y) % 2 else PAL["yellow"]          # coin slot
+        return c("4a2b7a") if x not in (12, 51) else c("6a4aa8")
+    box(img, 12, 51, 2, 3, 91, c("6a4aa8"), c("4a2b7a"), front_fn=cabinet)
     frames.append(img)
-    save(sheet_of(frames, 32, 40), "objects/decor.png")
+    save(sheet_of(frames, 64, 96), "objects/decor.png")
 
-    # dashed outline with a "+" = an empty building slot (shown in build mode)
-    marker = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    dash = (255, 215, 94, 200)
-    for i in range(32):
-        if (i // 3) % 2 == 0:
-            for (x, y) in [(i, 0), (i, 31), (0, i), (31, i)]:
-                marker.putpixel((x, y), dash)
-    rect(marker, 15, 10, 16, 21, dash)
-    rect(marker, 10, 15, 21, 16, dash)
-    save(marker, "ui/slot_marker.png")
+    # dashed outlines with a "+" = empty building slots (shown in build mode)
+    for size, name in ((64, "slot_marker.png"), (32, "slot_marker_small.png")):
+        marker = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        dash = (255, 215, 94, 210)
+        for i in range(size):
+            if (i // 4) % 2 == 0:
+                for (x, y) in [(i, 0), (i, size - 1), (0, i), (size - 1, i)]:
+                    marker.putpixel((x, y), dash)
+        m = size // 2
+        rect(marker, m - 1, m - size // 5, m, m + size // 5 - 1, dash)
+        rect(marker, m - size // 5, m - 1, m + size // 5 - 1, m, dash)
+        save(marker, "ui/" + name)
 
-
-# ---------------------------------------------------------------- characters
-EMPLOYEE_FRONT = [
-    "................",
-    "................",
-    ".....oooooo.....",
-    "....oHHHHHHo....",
-    "...oaaaaaaaao...",
-    "...ohhhhhhhho...",
-    "...ohssssssho...",
-    "...ohsessesho...",
-    "...ohssssssho...",
-    "....ossmmsso....",
-    ".....oSSSSo.....",
-    "....oddwwddo....",
-    "...odddwwdddo...",
-    "..osdwwwwwwdso..",
-    "..osdwwwwwwdso..",
-    "..oSdwwaawwdSo..",
-    "...odwwwwwwdo...",
-    "...oDwwwwwwDo...",
-    "..oDDwwwwwwDDo..",
-    "..oDDDDDDDDDDo..",
-    "...oooooooooo...",
-    "....olo..olo....",
-    "...obbo..obbo...",
-    "...oooo..oooo...",
-]
-EMPLOYEE_BACK = [
-    "................",
-    "................",
-    ".....oooooo.....",
-    "....oHHHHHHo....",
-    "...oaaaaaaaao...",
-    "...ohhhhhhhho...",
-    "...ohhhhhhhho...",
-    "...ohhhhhhhho...",
-    "...ohhhhhhhho...",
-    "....ohhhhhho....",
-    ".....oSSSSo.....",
-    "....oddddddo....",
-    "...oddddddddo...",
-    "..osddddddddso..",
-    "..osddwaawddso..",
-    "..oSdddwwdddSo..",
-    "...oddddddddo...",
-    "...oDDDDDDDDo...",
-    "..oDDDDDDDDDDo..",
-    "..oDDDDDDDDDDo..",
-    "...oooooooooo...",
-    "....olo..olo....",
-    "...obbo..obbo...",
-    "...oooo..oooo...",
-]
-CUSTOMER_FRONT = [
-    "................",
-    "................",
-    ".....oooooo.....",
-    "....ohhhhhho....",
-    "...ohhhhhhhho...",
-    "...ohhhhhhhho...",
-    "...ohssssssho...",
-    "...ohsessesho...",
-    "....osssssso....",
-    "....ossmmsso....",
-    "....okSSSSko....",
-    "...occkkkkcco...",
-    "..occccccccco...",
-    "..oCccccccccCo..",
-    "..oCccCCCCccCo..",
-    "..oCccccccccCo..",
-    "..osccccccccso..",
-    "...oCCCCCCCCo...",
-    "...ojjjjjjjjo...",
-    "...ojjjjjjjjo...",
-    "...ojjjoojjjo...",
-    "...ojjo..ojjo...",
-    "...obbo..obbo...",
-    "...oooo..oooo...",
-]
-CUSTOMER_BACK = [
-    "................",
-    "................",
-    ".....oooooo.....",
-    "....ohhhhhho....",
-    "...ohhhhhhhho...",
-    "...ohhhhhhhho...",
-    "...ohhhhhhhho...",
-    "...ohhhhhhhho...",
-    "....ohhhhhho....",
-    "....ohhhhhho....",
-    "....okSSSSko....",
-    "...occCCCCcco...",
-    "..occcCCCCccco..",
-    "..oCccccccccCo..",
-    "..oCccccccccCo..",
-    "..oCccccccccCo..",
-    "..osccccccccso..",
-    "...oCCCCCCCCo...",
-    "...ojjjjjjjjo...",
-    "...ojjjjjjjjo...",
-    "...ojjjoojjjo...",
-    "...ojjo..ojjo...",
-    "...obbo..obbo...",
-    "...oooo..oooo...",
-]
-EMPLOYEE_SIDE = [  # facing right; flipped in Godot for left
-    "................",
-    "................",
-    ".....ooooo......",
-    "....oHHHHHo.....",
-    "...oaaaaaaao....",
-    "...ohhhhhhho....",
-    "...ohhhssssso...",
-    "...ohhhssseso...",
-    "...ohhhssssso...",
-    "....ohhsmsso....",
-    ".....oSSSo......",
-    ".....oddwo......",
-    "....odddwwo.....",
-    "....osddwwo.....",
-    "....osddwwo.....",
-    "....oSdwawo.....",
-    "....oddwwwo.....",
-    "....oDdwwwo.....",
-    "...oDDDwwwwo....",
-    "...oDDDDDDDo....",
-    "....ooooooo.....",
-    ".....olo.lo.....",
-    ".....obbobbo....",
-    ".....oooooo.....",
-]
-CUSTOMER_SIDE = [
-    "................",
-    "................",
-    ".....ooooo......",
-    "....ohhhhho.....",
-    "...ohhhhhhho....",
-    "...ohhhhhhho....",
-    "...ohhhssssso...",
-    "...ohhhssseso...",
-    "...ohhhssssso...",
-    "....ohhsmsso....",
-    ".....okSSko.....",
-    "....occkkcco....",
-    "....occcccco....",
-    "....oCccccco....",
-    "....oCccccco....",
-    "....oCcccsco....",
-    "....oCccccco....",
-    "....oCCCCCCo....",
-    "....ojjjjjjo....",
-    "....ojjjjjjo....",
-    "....ojjoojjo....",
-    ".....ojo.ojo....",
-    ".....obbo.obbo..",
-    ".....oooo.oooo..",
-]
-CUSTOMER_SITTING = [  # seen from behind, wearing headphones; hips at row 16
-    "................",
-    "................",
-    "................",
-    ".....oooooo.....",
-    "....okkkkkko....",
-    "...ohhhhhhhho...",
-    "..okhhhhhhhhko..",
-    "..okhhhhhhhhko..",
-    "...ohhhhhhhho...",
-    "....ohhhhhho....",
-    ".....oSSSSo.....",
-    "...occCCCCcco...",
-    "..occcCCCCccco..",
-    "..occcccccccco..",
-    "..occcccccccco..",
-    "..occcccccccco..",
-    "...occcccccco...",
-    "...oooooooooo...",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-]
-
-
-def sprite_from_map(rows, palette):
-    img = Image.new("RGBA", (16, 24), (0, 0, 0, 0))
-    assert len(rows) == 24, len(rows)
-    for y, row in enumerate(rows):
-        assert len(row) == 16, (y, row, len(row))
-        for x, ch in enumerate(row):
-            if ch != ".":
-                img.putpixel((x, y), palette[ch])
-    return img
-
-
-def char_palette(hair, hair_light, main, main_dark, accent, apron=PAL["white"]):
-    return {
-        "o": PAL["outline"], "s": c("f2c6a0"), "S": c("d79f7f"), "e": PAL["outline"], "m": c("c0706a"),
-        "h": hair, "H": hair_light, "a": accent, "d": main, "D": main_dark, "w": apron,
-        "c": main, "C": main_dark, "k": c("2b2a3a"), "j": c("3e4d78"), "l": c("2a2233"), "b": c("3a2a30"),
-    }
-
-
-def make_characters():
-    # employees: columns = front, back, side (faces right)
-    # rows = player 1 (teal), player 2 (pink), hired server, hired technician
-    employees = [
-        char_palette(c("4a2c2a"), c("6b3e35"), c("2b3a67"), c("1f2a4d"), c("3fd0c9")),
-        char_palette(c("d9c27a"), c("efdc9c"), c("4a2b5c"), c("361f44"), c("ff5fa2")),
-        # row 2: hired server (maroon uniform, orange headband)
-        char_palette(c("b5532d"), c("d9763f"), c("5c2a3a"), c("421e2a"), c("ffb347")),
-        # row 3: hired technician (blue overalls, yellow cap band, grey shirt instead of apron)
-        char_palette(c("2b1d1a"), c("4a3530"), c("2f4f7a"), c("223a5c"), c("ffd75e"), apron=c("8a96aa")),
-    ]
-    sheet = Image.new("RGBA", (16 * 3, 24 * len(employees)), (0, 0, 0, 0))
-    for r, pal in enumerate(employees):
-        for col, rows in enumerate([EMPLOYEE_FRONT, EMPLOYEE_BACK, EMPLOYEE_SIDE]):
-            sheet.alpha_composite(sprite_from_map(rows, pal), (col * 16, r * 24))
-    save(sheet, "characters/employee.png")
-
-    # customers: columns = front, back, side, sitting (from behind) · rows = look variants
-    looks = [
-        (c("2b1d1a"), c("d9773b"), c("a8582a")),
-        (c("8a5a2b"), c("5f9e6e"), c("437a52")),
-        (c("d9c27a"), c("4a78c2"), c("355a96")),
-        (c("3a2f5c"), c("c45b8c"), c("963f69")),
-        (c("1c1a26"), c("2b2a3a"), c("d9a93b")),  # row 4: "pro gamer" (black + gold)
-    ]
-    sheet = Image.new("RGBA", (16 * 4, 24 * len(looks)), (0, 0, 0, 0))
-    for r, (hair, main, dark) in enumerate(looks):
-        pal = char_palette(hair, hair, main, dark, main)
-        for col, rows in enumerate([CUSTOMER_FRONT, CUSTOMER_BACK, CUSTOMER_SIDE, CUSTOMER_SITTING]):
-            sheet.alpha_composite(sprite_from_map(rows, pal), (col * 16, r * 24))
-    save(sheet, "characters/customers.png")
-
-    shadow = Image.new("RGBA", (16, 8), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).ellipse([1, 1, 14, 6], fill=(10, 6, 20, 90))
+    shadow = Image.new("RGBA", (32, 12), (0, 0, 0, 0))
+    ellipse(shadow, [1, 1, 30, 10], fill=(10, 6, 20, 90))
     save(shadow, "characters/shadow.png")
 
 
@@ -996,5 +940,5 @@ if __name__ == "__main__":
     make_counter()
     make_rack()
     make_decor()
-    make_characters()
     make_icons()
+    # Characters come from tools/build_characters.py (LPC layers).

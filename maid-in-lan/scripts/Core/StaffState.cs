@@ -19,7 +19,7 @@ public class StaffState
     public StaffRole Role { get; set; }
     /// <summary>Row in employee.png.</summary>
     public int Look { get; set; }
-    /// <summary>Walking speed in pixels per second (the player walks 80).</summary>
+    /// <summary>Walking speed in pixels per second (the player walks 140).</summary>
     public float Speed { get; set; }
     /// <summary>Work speed: 1.0 = normal, 1.3 = 30% faster at taking orders, repairs, ...</summary>
     public float Skill { get; set; }

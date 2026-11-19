@@ -91,10 +91,11 @@ maid-in-lan/                 Godot project (open this folder in Godot)
     World/                   Node scripts for things in the café (player, stations, customers...)
     UI/                      HUD and title screen
     Dev/                     SmokeTest
-  art/                       Pixel art PNGs + TileSets (generated, see tools/)
+  art/                       Pixel art PNGs + TileSets (see docs/ASSETS.md)
   fonts/                     Jersey 10 pixel font (OFL)
   ui/theme.tres              Shared UI theme (font, panels, buttons, bars)
-tools/generate_art.py        Regenerates the placeholder art (Python + Pillow, optional)
+tools/generate_art.py        Draws floors, walls, furniture, icons (Python + Pillow, optional)
+tools/build_characters.py    Builds the character sheets from LPC layers (downloads them, recolours, credits)
 docs/                        Architecture, server plan, assets/licences, next steps
 ```
 

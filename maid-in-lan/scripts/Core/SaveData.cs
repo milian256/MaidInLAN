@@ -11,7 +11,10 @@ namespace MaidInLAN.Core;
 public class SaveData
 {
     /// <summary>Increase when the format changes, so old saves can be converted or rejected.</summary>
-    public int Version { get; set; } = 3; // 2: added Staff, 3: added Slots
+    /// <summary>2: added Staff, 3: added Slots, 4: 32 px world (staff walk speeds doubled-ish).</summary>
+    public int Version { get; set; } = CurrentVersion;
+
+    public const int CurrentVersion = 4;
     public string SavedAtUtc { get; set; } = "";
     /// <summary>The last COMPLETED day.</summary>
     public int Day { get; set; }

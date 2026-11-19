@@ -47,16 +47,14 @@ public partial class StaffView : Node2D
         bool walking = staff.Activity == StaffActivity.Walking && moved.LengthSquared() > 0.0001f;
         if (walking)
         {
-            _facing = FacingExtensions.FromDirection(moved, _facing, out bool flip, _sprite.FlipH);
-            _sprite.FlipH = flip;
+            _facing = FacingExtensions.FromDirection(moved, _facing);
             _walkTime += (float)delta;
         }
         else
         {
             _walkTime = 0;
         }
-        _sprite.Frame = staff.Look * _sprite.Hframes + (int)_facing;
-        _sprite.Position = new Vector2(0, -Mathf.Round(Mathf.Abs(Mathf.Sin(_walkTime * 14f)) * 1.5f));
+        _sprite.Frame = LpcSheet.Walk(staff.Look, 4, _facing, _walkTime, walking); // 4 walk rows per look
 
         var actor = state.GetPlayer(StaffId);
         var order = actor?.CarriedOrderId is int id ? state.GetOrder(id) : null;
@@ -65,6 +63,6 @@ public partial class StaffView : Node2D
 
         _workBar.Visible = staff.Activity == StaffActivity.Working && staff.WorkTimeTotal > 0;
         if (_workBar.Visible)
-            _workFill.Size = new Vector2(Mathf.Round(16 * (1 - staff.WorkTimeLeft / staff.WorkTimeTotal)), 2);
+            _workFill.Size = new Vector2(Mathf.Round(24 * (1 - staff.WorkTimeLeft / staff.WorkTimeTotal)), 3);
     }
 }

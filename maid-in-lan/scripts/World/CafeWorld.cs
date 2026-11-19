@@ -16,7 +16,7 @@ public partial class CafeWorld : Node2D
     [Export] public PackedScene StaffScene { get; set; }
 
     /// <summary>Size of one floor tile; also the cell size of the AI's walking grid.</summary>
-    private const float CellSize = 16f;
+    private const float CellSize = 32f;
 
     private Node2D _entities;
     private Node2D _effects;
@@ -127,7 +127,7 @@ public partial class CafeWorld : Node2D
     private static bool CellTouchesFurniture(int x, int y, List<Vector2[]> footprints)
     {
         var center = new Vector2((x + 0.5f) * CellSize, (y + 0.5f) * CellSize);
-        const float inset = 5f;
+        const float inset = 10f;
         Vector2[] samples =
         {
             center, center + new Vector2(-inset, -inset), center + new Vector2(inset, -inset),
@@ -161,7 +161,7 @@ public partial class CafeWorld : Node2D
     private void OnCafeEvent(CafeEvent e)
     {
         if (e.StationId == null || !_equipmentNodes.TryGetValue(e.StationId, out var node)) return;
-        Vector2 at = node.GlobalPosition + new Vector2(0, -40);
+        Vector2 at = node.GlobalPosition + new Vector2(0, -70);
 
         switch (e.Type)
         {

@@ -7,8 +7,8 @@
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("1_decor")
 centered = false
-offset = Vector2(-16, -40)
+offset = Vector2(-32, -96)
 hframes = 6
 
 [node name="Footprint" type="CollisionPolygon2D" parent="."]
-polygon = PackedVector2Array(-7, -8, 7, -8, 7, 0, -7, 0)
+polygon = PackedVector2Array(-14, -14, 14, -14, 14, 0, -14, 0)
