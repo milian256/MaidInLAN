@@ -1,0 +1,51 @@
+# Known limitations & next steps
+
+## Known limitations
+
+- **No multiplayer, no server.** `LocalCafeSession` simulates everything inside the client.
+- **Customers walk in straight lines** (door → aisle point → chair) and ignore furniture; there is no
+  pathfinding. The current layout keeps the paths mostly clear.
+- **The player can be hidden behind tall objects** (monitors, racks) when standing right behind them.
+  That's correct depth sorting, but an outline/silhouette shader would help.
+- **Distance is not validated in the rules**: the client only lets you interact when close, but
+  `LocalCafeSession` itself trusts the command (the server should check).
+- **No sound or music** yet.
+- **Art is generated placeholder art** (consistent, but simple). Animations are code-driven (walk hop,
+  blinking screens/LEDs); there are no sprite animations.
+- The window can be resized; at non-integer scales pixels become slightly uneven.
+- Balancing (`ShiftRules.cs`) has only been tried briefly.
+
+## Tasks you can take ownership of
+
+Each task mostly touches one area, so you can work in parallel without merge conflicts.
+
+**Gameplay / rules (Core)**
+1. *New menu item:* add `Pizza` to `Menu.cs` and an icon (`IconId`, icons.png). Touches: `Core/Menu.cs`, `World/Icons.cs`.
+2. *Unit tests:* `Core/` has no Godot dependency, so create an xUnit project that tests `LocalCafeSession`
+   (e.g. "serving the wrong customer is rejected"). Good C# practice.
+3. *New incident type:* e.g. "customer spilled a drink" → a mess on the floor that must be cleaned.
+   Needs state (`CafeState`), rules (`LocalCafeSession`), and a new interactable scene.
+4. *Difficulty per shift:* make `ShiftRules` get harder each shift (more customers, more crashes).
+
+**World / Godot**
+5. *Extend the café:* add PCs (instance `ComputerStation.tscn`, unique `StationId`), paint floor tiles,
+   add decoration with `Prop.tscn`.
+6. *Second employee locally:* add a second `Player` with `PlayerId = 2`, `Look = 1` and separate input
+   actions (e.g. arrow keys + Enter). Great preparation for co-op, and needs a second `PlayerState`.
+7. *Repair mini-game:* instead of only holding E, show a short sequence ("press ↑ ↓ ←") in the hold bar.
+8. *Sounds:* `AudioStreamPlayer` for order ready, crash, cash (free CC0 sounds from e.g. kenney.nl).
+
+**UI**
+9. *Order ticket list on the counter* or a small mini-map of which PCs need attention.
+10. *Settings menu:* window scale, volume, key rebinding.
+
+**Server (bigger, together)**
+11. Follow the plan in [ARCHITECTURE.md](ARCHITECTURE.md#plan-for-the-aspnet-core-server): shared library →
+    minimal API with `GET state` / `POST commands` → `ServerCafeSession` in the client.
+
+## Testing your changes
+
+- `dotnet build` in `maid-in-lan/` must show 0 errors.
+- Run `res://scenes/dev/SmokeTest.tscn` (or headless, see README). It plays the core loop with simulated
+  input and prints `ok` / `FAIL` for each check. Add a check when you add a feature.
+- Use the debug keys (F1–F5) to create situations quickly instead of waiting for random events.
