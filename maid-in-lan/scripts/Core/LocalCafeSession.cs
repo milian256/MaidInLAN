@@ -1,0 +1,438 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace MaidInLAN.Core;
+
+/// <summary>A PC station that exists in the café layout.</summary>
+public record StationInfo(string Id, string DisplayName);
+
+/// <summary>
+/// LOCAL DEVELOPMENT SIMULATION - runs all café rules inside the game client.
+///
+/// This is NOT multiplayer and NOT a backend. It exists so the game is playable now.
+/// Later these exact rules should run on the ASP.NET Core server (the server becomes
+/// authoritative) and the client switches to a session that talks HTTP/JSON.
+/// See docs/ARCHITECTURE.md.
+/// </summary>
+public class LocalCafeSession : ICafeSession
+{
+    public const string NetworkId = "network";
+
+    public CafeState State { get; } = new();
+    public event Action<CafeEvent> EventRaised;
+
+    private readonly ShiftRules _rules;
+    private readonly Random _rng;
+    private int _nextCustomerId = 1;
+    private int _nextOrderId = 1;
+    private float _spawnTimer;
+    private float _breakdownTimer;
+
+    public LocalCafeSession(IEnumerable<StationInfo> stations, ShiftRules rules = null, int? seed = null)
+    {
+        _rules = rules ?? new ShiftRules();
+        _rng = seed.HasValue ? new Random(seed.Value) : new Random();
+
+        State.Players.Add(new PlayerState { Id = 1, Name = "Player 1" });
+        foreach (var station in stations)
+        {
+            State.Equipment.Add(new EquipmentState
+            {
+                Id = station.Id, DisplayName = station.DisplayName, Kind = EquipmentKind.Computer,
+            });
+        }
+        State.Equipment.Add(new EquipmentState { Id = NetworkId, DisplayName = "Router", Kind = EquipmentKind.Network });
+    }
+
+    public ShiftRules Rules => _rules;
+
+    // ------------------------------------------------------------------ shift flow
+
+    public void StartShift()
+    {
+        State.Phase = ShiftPhase.Running;
+        State.ShiftNumber++;
+        State.ShiftTimeLeft = _rules.ShiftDuration;
+        State.Satisfaction = _rules.StartSatisfaction;
+        State.ShiftEndReason = "";
+        State.Stats = new ShiftStats();
+        State.Customers.Clear();
+        State.Orders.Clear();
+        foreach (var e in State.Equipment) { e.IsBroken = false; e.BrokenFor = 0; }
+        foreach (var p in State.Players) p.CarriedOrderId = null;
+
+        _spawnTimer = _rules.FirstCustomerDelay;
+        _breakdownTimer = _rules.FirstBreakdownDelay;
+        Raise(new CafeEvent(CafeEventType.ShiftStarted, $"Shift {State.ShiftNumber} started - doors are open!"));
+    }
+
+    public void Update(double delta)
+    {
+        if (State.Phase != ShiftPhase.Running) return;
+        float dt = (float)delta;
+
+        State.ShiftTimeLeft -= dt;
+        if (State.ShiftTimeLeft <= 0)
+        {
+            State.ShiftTimeLeft = 0;
+            EndShift("Shift complete!");
+            return;
+        }
+
+        _spawnTimer -= dt;
+        if (_spawnTimer <= 0)
+        {
+            TrySpawnCustomer(null);
+            _spawnTimer = RandRange(_rules.CustomerSpawnMin, _rules.CustomerSpawnMax);
+        }
+
+        _breakdownTimer -= dt;
+        if (_breakdownTimer <= 0)
+        {
+            TryBreakSomething();
+            _breakdownTimer = RandRange(_rules.BreakdownMin, _rules.BreakdownMax);
+        }
+
+        UpdateOrders(dt);
+        UpdateCustomers(dt);
+        UpdateEquipment(dt);
+
+        if (State.Satisfaction <= 0)
+            EndShift("Customers are furious - the café had to close early!");
+    }
+
+    private void EndShift(string reason)
+    {
+        State.Phase = ShiftPhase.Ended;
+        State.ShiftEndReason = reason;
+        Raise(new CafeEvent(CafeEventType.ShiftEnded, reason));
+    }
+
+    // ------------------------------------------------------------------ commands (player actions)
+
+    public void TakeOrder(int playerId, int customerId)
+    {
+        var customer = State.GetCustomer(customerId);
+        if (!IsRunning() || customer == null || customer.Phase != CustomerPhase.WantsToOrder || customer.WantedItem == null)
+        {
+            Reject(playerId, "There is no order to take here.");
+            return;
+        }
+
+        var item = customer.WantedItem.Value;
+        State.Orders.Add(new OrderState
+        {
+            Id = _nextOrderId++,
+            CustomerId = customer.Id,
+            StationId = customer.StationId,
+            Item = item,
+            Status = OrderStatus.Preparing,
+            PrepTimeLeft = Menu.Items[item].PrepSeconds,
+        });
+        customer.Phase = CustomerPhase.WaitingForOrder;
+        customer.Patience = customer.PatienceMax = _rules.DeliveryPatience;
+
+        Raise(new CafeEvent(CafeEventType.OrderTaken, $"{StationName(customer.StationId)} ordered {Menu.NameOf(item)}.",
+            customer.StationId, customer.Id, playerId));
+    }
+
+    public void PickUpOrder(int playerId)
+    {
+        var player = State.GetPlayer(playerId);
+        if (!IsRunning() || player == null) return;
+        if (player.CarriedOrderId != null)
+        {
+            Reject(playerId, "Your hands are full!");
+            return;
+        }
+
+        var order = State.Orders.Where(o => o.Status == OrderStatus.Ready).OrderBy(o => o.Id).FirstOrDefault();
+        if (order == null)
+        {
+            Reject(playerId, "Nothing is ready yet.");
+            return;
+        }
+
+        order.Status = OrderStatus.Carried;
+        order.CarriedByPlayerId = playerId;
+        player.CarriedOrderId = order.Id;
+        Raise(new CafeEvent(CafeEventType.OrderPickedUp,
+            $"Picked up {Menu.NameOf(order.Item)} for {StationName(order.StationId)}.", order.StationId, order.CustomerId,
+            playerId));
+    }
+
+    public void ServeOrder(int playerId, int customerId)
+    {
+        var player = State.GetPlayer(playerId);
+        var order = player?.CarriedOrderId is int orderId ? State.GetOrder(orderId) : null;
+        var customer = State.GetCustomer(customerId);
+        if (!IsRunning() || order == null || customer == null || customer.Phase != CustomerPhase.WaitingForOrder)
+        {
+            Reject(playerId, "Nothing to serve here.");
+            return;
+        }
+        if (order.CustomerId != customerId)
+        {
+            Reject(playerId, $"Wrong customer - this {Menu.NameOf(order.Item)} is for {StationName(order.StationId)}.");
+            return;
+        }
+
+        int price = Menu.Items[order.Item].Price;
+        int tip = State.Satisfaction >= 70 ? 2 : State.Satisfaction >= 40 ? 1 : 0;
+        bool fast = customer.Patience > customer.PatienceMax / 2;
+        Earn(price + tip);
+        AddSatisfaction(_rules.ServeBonus + (fast ? _rules.FastServeBonus : 0));
+        State.Stats.OrdersServed++;
+
+        State.Orders.Remove(order);
+        player.CarriedOrderId = null;
+        customer.OrdersReceived++;
+        customer.WantedItem = null;
+        customer.Phase = CustomerPhase.Playing;
+        customer.PhaseTimeLeft = RandRange(_rules.PlayTimeMin, _rules.PlayTimeMax);
+        customer.Patience = customer.PatienceMax = 0;
+
+        Raise(new CafeEvent(CafeEventType.OrderServed,
+            fast ? "Served fast - they loved it!" : $"Served {Menu.NameOf(order.Item)}.",
+            customer.StationId, customer.Id, playerId, price + tip));
+    }
+
+    public void RepairEquipment(int playerId, string equipmentId)
+    {
+        var eq = State.GetEquipment(equipmentId);
+        if (!IsRunning() || eq == null || !eq.IsBroken)
+        {
+            Reject(playerId, "That doesn't need fixing.");
+            return;
+        }
+
+        eq.IsBroken = false;
+        eq.BrokenFor = 0;
+        AddSatisfaction(_rules.RepairBonus);
+        State.Stats.Repairs++;
+
+        var customer = eq.Kind == EquipmentKind.Computer ? State.GetCustomerAtStation(eq.Id) : null;
+        if (customer != null && customer.Phase == CustomerPhase.Playing)
+            customer.Patience = customer.PatienceMax = 0;
+
+        Raise(new CafeEvent(CafeEventType.EquipmentRepaired,
+            eq.Kind == EquipmentKind.Network ? "Network is back online!" : $"{eq.DisplayName} is running again.",
+            eq.Id, customer?.Id, playerId));
+    }
+
+    // ------------------------------------------------------------------ simulation
+
+    private void UpdateOrders(float dt)
+    {
+        foreach (var order in State.Orders.Where(o => o.Status == OrderStatus.Preparing))
+        {
+            order.PrepTimeLeft -= dt;
+            if (order.PrepTimeLeft <= 0)
+            {
+                order.PrepTimeLeft = 0;
+                order.Status = OrderStatus.Ready;
+                Raise(new CafeEvent(CafeEventType.OrderReady,
+                    $"{Menu.NameOf(order.Item)} for {StationName(order.StationId)} is ready at the counter.",
+                    order.StationId, order.CustomerId));
+            }
+        }
+    }
+
+    private void UpdateCustomers(float dt)
+    {
+        // ToList(): we may remove customers while looping.
+        foreach (var c in State.Customers.ToList())
+        {
+            switch (c.Phase)
+            {
+                case CustomerPhase.Arriving:
+                    c.PhaseTimeLeft -= dt;
+                    if (c.PhaseTimeLeft <= 0)
+                    {
+                        c.Phase = CustomerPhase.Playing;
+                        c.PhaseTimeLeft = RandRange(_rules.PlayTimeMin, _rules.PlayTimeMax);
+                    }
+                    break;
+
+                case CustomerPhase.Playing:
+                    if (State.GetEquipment(c.StationId)?.IsBroken == true)
+                    {
+                        // Can't play - the clock is ticking until someone repairs the PC.
+                        c.Patience -= dt;
+                        if (c.Patience <= 0) LeaveAngry(c, "gave up on their broken PC");
+                        break;
+                    }
+                    c.PhaseTimeLeft -= dt;
+                    if (c.PhaseTimeLeft <= 0)
+                    {
+                        bool wantsMore = c.OrdersReceived == 0 || (c.OrdersReceived < _rules.MaxOrdersPerCustomer && _rng.NextDouble() < 0.5);
+                        if (wantsMore) StartWantingToOrder(c);
+                        else LeaveHappy(c);
+                    }
+                    break;
+
+                case CustomerPhase.WantsToOrder:
+                case CustomerPhase.WaitingForOrder:
+                    c.Patience -= dt;
+                    if (c.Patience <= 0)
+                        LeaveAngry(c, c.Phase == CustomerPhase.WantsToOrder ? "got tired of waiting to order" : "never got their order");
+                    break;
+
+                case CustomerPhase.Leaving:
+                    c.PhaseTimeLeft -= dt;
+                    if (c.PhaseTimeLeft <= 0) State.Customers.Remove(c);
+                    break;
+            }
+        }
+    }
+
+    private void UpdateEquipment(float dt)
+    {
+        foreach (var eq in State.Equipment.Where(e => e.IsBroken))
+        {
+            eq.BrokenFor += dt;
+            if (eq.Kind == EquipmentKind.Network)
+                AddSatisfaction(-_rules.NetworkDownDrainPerSecond * dt);
+            else if (State.GetCustomerAtStation(eq.Id) != null)
+                AddSatisfaction(-_rules.BrokenPcDrainPerSecond * dt);
+        }
+    }
+
+    private void StartWantingToOrder(CustomerState c)
+    {
+        var items = Menu.Items.Keys.ToArray();
+        c.WantedItem = items[_rng.Next(items.Length)];
+        c.Phase = CustomerPhase.WantsToOrder;
+        c.Patience = c.PatienceMax = _rules.OrderPatience;
+        Raise(new CafeEvent(CafeEventType.CustomerWantsToOrder, $"{StationName(c.StationId)} wants to order!",
+            c.StationId, c.Id));
+    }
+
+    private bool TrySpawnCustomer(string stationId)
+    {
+        var free = State.Equipment
+            .Where(e => e.Kind == EquipmentKind.Computer && !e.IsBroken && State.GetCustomerAtStation(e.Id) == null)
+            .Where(e => stationId == null || e.Id == stationId)
+            .ToList();
+        if (free.Count == 0) return false;
+
+        var station = free[_rng.Next(free.Count)];
+        var c = new CustomerState
+        {
+            Id = _nextCustomerId++,
+            StationId = station.Id,
+            Look = _rng.Next(4),
+            Phase = CustomerPhase.Arriving,
+            PhaseTimeLeft = _rules.WalkTime,
+        };
+        State.Customers.Add(c);
+        Raise(new CafeEvent(CafeEventType.CustomerArrived, "A customer arrived.", station.Id, c.Id));
+        return true;
+    }
+
+    private void TryBreakSomething()
+    {
+        var network = State.GetEquipment(NetworkId);
+        if (network != null && !network.IsBroken && _rng.NextDouble() < _rules.NetworkBreakChance)
+        {
+            Break(network);
+            return;
+        }
+
+        // Prefer PCs somebody is playing on - that's where it hurts (and where it's funny).
+        var candidates = State.Equipment
+            .Where(e => e.Kind == EquipmentKind.Computer && !e.IsBroken)
+            .Where(e => State.GetCustomerAtStation(e.Id)?.Phase == CustomerPhase.Playing)
+            .ToList();
+        if (candidates.Count == 0) return;
+        Break(candidates[_rng.Next(candidates.Count)]);
+    }
+
+    private void Break(EquipmentState eq)
+    {
+        eq.IsBroken = true;
+        eq.BrokenFor = 0;
+        var customer = eq.Kind == EquipmentKind.Computer ? State.GetCustomerAtStation(eq.Id) : null;
+        if (customer != null)
+            customer.Patience = customer.PatienceMax = _rules.RepairPatience;
+
+        string msg = eq.Kind == EquipmentKind.Network
+            ? "The router crashed - the whole café is lagging!"
+            : $"{eq.DisplayName} crashed! Bluescreen!";
+        Raise(new CafeEvent(CafeEventType.EquipmentBroke, msg, eq.Id, customer?.Id));
+    }
+
+    private void LeaveHappy(CustomerState c)
+    {
+        c.Phase = CustomerPhase.Leaving;
+        c.PhaseTimeLeft = _rules.WalkTime;
+        Earn(_rules.SessionFee);
+        AddSatisfaction(_rules.HappyLeaveBonus);
+        State.Stats.HappyCustomers++;
+        Raise(new CafeEvent(CafeEventType.CustomerLeftHappy, "A happy customer paid for their session.",
+            c.StationId, c.Id, Amount: _rules.SessionFee));
+    }
+
+    private void LeaveAngry(CustomerState c, string reason)
+    {
+        c.Phase = CustomerPhase.Leaving;
+        c.PhaseTimeLeft = _rules.WalkTime;
+        c.LeftAngry = true;
+        c.WantedItem = null;
+        AddSatisfaction(-_rules.AngryLeavePenalty);
+        State.Stats.AngryCustomers++;
+
+        var order = State.GetOrderForCustomer(c.Id);
+        if (order != null)
+        {
+            if (order.CarriedByPlayerId is int pid && State.GetPlayer(pid) is { } carrier)
+                carrier.CarriedOrderId = null;
+            State.Orders.Remove(order);
+        }
+
+        Raise(new CafeEvent(CafeEventType.CustomerLeftAngry, $"Customer at {StationName(c.StationId)} {reason}.",
+            c.StationId, c.Id));
+    }
+
+    // ------------------------------------------------------------------ debug helpers (local only)
+
+    public void DebugSpawnCustomer(string stationId = null) => TrySpawnCustomer(stationId);
+
+    public void DebugBreak(string equipmentId)
+    {
+        var eq = State.GetEquipment(equipmentId);
+        if (eq != null && !eq.IsBroken) Break(eq);
+    }
+
+    /// <summary>Skips the waiting: makes the customer seated and immediately wanting an order.</summary>
+    public void DebugMakeCustomerOrder(int customerId)
+    {
+        var c = State.GetCustomer(customerId);
+        if (c != null && c.Phase is CustomerPhase.Arriving or CustomerPhase.Playing) StartWantingToOrder(c);
+    }
+
+    public void DebugEndShift() => EndShift("Shift ended early (debug).");
+
+    // ------------------------------------------------------------------ helpers
+
+    private bool IsRunning() => State.Phase == ShiftPhase.Running;
+
+    private void Earn(int amount)
+    {
+        State.Money += amount;
+        State.Stats.MoneyEarned += amount;
+    }
+
+    private void AddSatisfaction(float amount) =>
+        State.Satisfaction = Math.Clamp(State.Satisfaction + amount, 0f, 100f);
+
+    private string StationName(string id) => State.GetEquipment(id)?.DisplayName ?? id;
+
+    private float RandRange(float min, float max) => min + (float)_rng.NextDouble() * (max - min);
+
+    private void Reject(int playerId, string message) =>
+        Raise(new CafeEvent(CafeEventType.ActionRejected, message, PlayerId: playerId));
+
+    private void Raise(CafeEvent e) => EventRaised?.Invoke(e);
+}

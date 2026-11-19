@@ -1,0 +1,105 @@
+using System.Collections.Generic;
+using System.Linq;
+
+// Everything in scripts/Core is plain C# and must NOT use Godot types (no `using Godot;`).
+// That keeps it serializable to JSON and lets us move it into a shared library that the
+// future ASP.NET Core server can also use.
+namespace MaidInLAN.Core;
+
+public enum ShiftPhase { NotStarted, Running, Ended }
+
+public enum CustomerPhase
+{
+    Arriving,        // walking from the door to their PC
+    Playing,         // happily gaming (or waiting for a repair if their PC is broken)
+    WantsToOrder,    // shows "!" - an employee has to take the order
+    WaitingForOrder, // order is being prepared / carried
+    Leaving,         // walking out
+}
+
+public enum OrderStatus { Preparing, Ready, Carried }
+
+public enum EquipmentKind { Computer, Network }
+
+/// <summary>The complete state of one café. This is what a server would send to every client.</summary>
+public class CafeState
+{
+    public ShiftPhase Phase { get; set; } = ShiftPhase.NotStarted;
+    public int ShiftNumber { get; set; }
+    public float ShiftTimeLeft { get; set; }
+    public int Money { get; set; }
+    /// <summary>0..100</summary>
+    public float Satisfaction { get; set; }
+    public string ShiftEndReason { get; set; } = "";
+
+    public List<PlayerState> Players { get; set; } = new();
+    public List<EquipmentState> Equipment { get; set; } = new();
+    public List<CustomerState> Customers { get; set; } = new();
+    public List<OrderState> Orders { get; set; } = new();
+    public ShiftStats Stats { get; set; } = new();
+
+    // Small lookup helpers so gameplay code stays readable.
+    public PlayerState GetPlayer(int id) => Players.FirstOrDefault(p => p.Id == id);
+    public EquipmentState GetEquipment(string id) => Equipment.FirstOrDefault(e => e.Id == id);
+    public CustomerState GetCustomer(int id) => Customers.FirstOrDefault(c => c.Id == id);
+    public OrderState GetOrder(int id) => Orders.FirstOrDefault(o => o.Id == id);
+    public CustomerState GetCustomerAtStation(string stationId) =>
+        Customers.FirstOrDefault(c => c.StationId == stationId && c.Phase != CustomerPhase.Leaving);
+    public OrderState GetOrderForCustomer(int customerId) => Orders.FirstOrDefault(o => o.CustomerId == customerId);
+
+    public bool IsNetworkDown => Equipment.Any(e => e.Kind == EquipmentKind.Network && e.IsBroken);
+}
+
+public class PlayerState
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>The order this employee is carrying, or null when their hands are free.</summary>
+    public int? CarriedOrderId { get; set; }
+}
+
+public class EquipmentState
+{
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public EquipmentKind Kind { get; set; }
+    public bool IsBroken { get; set; }
+    public float BrokenFor { get; set; }
+}
+
+public class CustomerState
+{
+    public int Id { get; set; }
+    public string StationId { get; set; } = "";
+    /// <summary>Which sprite variant to use. Purely visual, but the server picks it so everyone sees the same.</summary>
+    public int Look { get; set; }
+    public CustomerPhase Phase { get; set; }
+    /// <summary>Counts down in Arriving / Playing / Leaving.</summary>
+    public float PhaseTimeLeft { get; set; }
+    /// <summary>Counts down while the customer is waiting for something (order taken, food, repair).</summary>
+    public float Patience { get; set; }
+    public float PatienceMax { get; set; }
+    public MenuItem? WantedItem { get; set; }
+    public int OrdersReceived { get; set; }
+    public bool LeftAngry { get; set; }
+}
+
+public class OrderState
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public string StationId { get; set; } = "";
+    public MenuItem Item { get; set; }
+    public OrderStatus Status { get; set; }
+    public float PrepTimeLeft { get; set; }
+    public int? CarriedByPlayerId { get; set; }
+}
+
+public class ShiftStats
+{
+    public int MoneyEarned { get; set; }
+    public int OrdersServed { get; set; }
+    public int Repairs { get; set; }
+    public int HappyCustomers { get; set; }
+    public int AngryCustomers { get; set; }
+}
