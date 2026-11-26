@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/shared/">
+    <Project Path="shared/MaidInLAN.Shared/MaidInLAN.Shared.csproj" />
+  </Folder>
+</Solution>

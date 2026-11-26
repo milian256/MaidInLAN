@@ -6,4 +6,7 @@
     <RootNamespace>MaidInLAN</RootNamespace>
     <Nullable>disable</Nullable>
   </PropertyGroup>
+  <ItemGroup>
+  <ProjectReference Include="..\shared\MaidInLAN.Shared\MaidInLAN.Shared.csproj" />
+  </ItemGroup>
 </Project>
