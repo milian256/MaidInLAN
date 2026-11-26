@@ -21,7 +21,8 @@ frame size and frame order and overwrite the PNG (then stop running the generato
 
 | File | Frame size | Frames | Anchor (where it stands) |
 |---|---|---|---|
-| `tiles/floor.png` | 32×32 | wood A, wood B, carpet A, carpet B, checker, tech floor, door mat | – |
+| `tiles/floor.png` | 32×32 | columns 0–3 × rows 0–3: wood patch · columns 4–7 × rows 0–3: carpet patch · row 0: 8 tiles, 9 tech floor, 10–11 door mat (left, right) | – |
+| `objects/rug.png` | 160×96 | – (lies flat on the floor, `LoungeRug` in Cafe.tscn) | top left |
 | `tiles/walls.png` | 32×32 atlas | back wall, columns × rows 0–1: 0 plain, 1–2 window, 3 poster, 4–5 neon heart, 6–7 door, 8–9 menu board, 10–11 neon gamepad, 12 shelf; caps (row 0): 13 left side, 14 right side, 15 bottom, 16/17 bottom corners | – |
 | `objects/station.png` | 64×96 | columns: game A, game B, broken, off · rows: upgrade level 1, 2, 3 | bottom centre |
 | `objects/chair.png` | 32×48 | – (seen from behind) | bottom centre |
@@ -33,6 +34,13 @@ frame size and frame order and overwrite the PNG (then stop running the generato
 | `characters/shadow.png` | 32×12 | – | centre |
 | `ui/icons.png` | 16×16 | order defined in `scripts/World/Icons.cs` (`IconId`); every Sprite2D using it has `hframes = 18` | centre |
 | `ui/slot_marker.png`, `slot_marker_small.png` | 64×64 / 32×32 | dashed "+" outline for empty build slots | centre |
+
+### Painting the floor in the Godot editor
+
+Wood and carpet are **4×4-tile patches** (128×128 px) that only look seamless when each cell gets the piece
+matching its position. So in the TileMap editor, don't paint with a single wood or carpet tile: drag-select
+the whole 4×4 block in the TileSet panel and paint with that block, keeping it aligned to multiples of 4
+cells (Godot's grid snapping helps). One stray single tile shows up as a visible square.
 
 If you use external art, add a row to the first table with the link and the licence (CC0 / CC-BY are the
 easiest; CC-BY needs attribution here and in the game's credits).

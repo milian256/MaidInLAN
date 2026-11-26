@@ -46,6 +46,20 @@ SKIRT = "legs/skirts/legs_skirts_plain"
 SHOES = "feet/shoes/feet_shoes_basic"
 APRON = "torso/aprons/torso_aprons_apron"
 HEADBAND = "headwear/coverings/headbands/hat_headband_thick"
+# maid cafe uniforms
+BLOUSE = "torso/shirts/torso_clothes_blouse"                 # puffed short sleeves
+MAID_SKIRT = "legs/skirts/legs_skirt_belle"                  # full, flared skirt
+APRON_FULL = "torso/aprons/torso_aprons_apron_full"           # white pinafore apron
+APRON_HALF = "torso/aprons/torso_aprons_apron_half"
+LACE_CUFFS = "arms/wrists/wrists_cuffs_lace"
+KNEE_SOCKS = "feet/socks/feet_socks_high"
+MARY_JANES = "feet/shoes/feet_shoes_sara"
+HEADDRESS = "headwear/coverings/headbands/hat_headband_hairtie"  # white band = maid headdress (kachusha)
+KERCHIEF = "headwear/coverings/headbands/hat_headband_kerchief"
+NECK_BOW = "headwear/neck/neck_bowtie2"
+# butler
+DRESS_SHIRT = "torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned"
+WAISTCOAT = "torso/shirts/sleeveless/torso_clothes_sleeveless2_vneck"  # worn over the shirt, looks like a vest
 HAIR = {name: path for name, path in {
     "high_ponytail": "hair/braids/hair_high_ponytail",
     "bob": "hair/bob/hair_bob",
@@ -56,6 +70,10 @@ HAIR = {name: path for name, path in {
     "cowlick": "hair/short/hair_cowlick",
     "idol": "hair/short/hair_idol",
     "flat_top_fade": "hair/afro/hair_flat_top_fade",
+    "bangs_bun": "hair/braids/hair_bangs_bun",
+    "sara": "hair/xlong/hair_sara",
+    "half_up": "hair/braids/hair_half_up",
+    "parted_side_bangs": "hair/short/hair_parted_side_bangs",
 }.items()}
 
 
@@ -66,19 +84,23 @@ def character(body, skin, hair, hair_colour, layers):
             "layers": [(BODY, skin), (head, skin), (HAIR[hair], hair_colour)] + layers}
 
 
+def maid(skin, hair, hair_colour, skirt, bow, apron=APRON_FULL, headwear=HEADDRESS, socks="white"):
+    """Classic Japanese maid cafe uniform: puffed white blouse, flared skirt, white apron and headdress."""
+    return character("female", skin, hair, hair_colour,
+                     [(BLOUSE, "white"), (MAID_SKIRT, skirt), (KNEE_SOCKS, socks), (MARY_JANES, "black"),
+                      (apron, "white"), (LACE_CUFFS, "white"), (NECK_BOW, bow), (headwear, "white")])
+
+
 EMPLOYEES = [
-    # player 1: teal headband, navy shirt, white apron
-    character("female", "light", "high_ponytail", "dark_brown",
-              [(TSHIRT, "navy"), (SKIRT, "navy"), (SHOES, "black"), (APRON, "white"), (HEADBAND, "teal")]),
-    # player 2 (future co-op): pink headband
-    character("male", "amber", "buzzcut", "black",
-              [(TSHIRT, "purple"), (PANTS, "charcoal"), (SHOES, "black"), (APRON, "white"), (HEADBAND, "pink")]),
-    # hired server: maroon uniform
-    character("female", "olive", "bob", "redhead",
-              [(TSHIRT, "maroon"), (PANTS, "black"), (SHOES, "black"), (APRON, "white")]),
-    # hired technician: blue work shirt, yellow headband
-    character("male", "bronze", "curly_short", "black",
-              [(LONGSLEEVE, "blue"), (PANTS, "navy"), (SHOES, "brown"), (HEADBAND, "yellow")]),
+    # player 1: the classic black-and-white maid with a red bow
+    maid("light", "bangs_bun", "dark_brown", skirt="black", bow="red"),
+    # player 2 (future co-op): butler - white shirt, black waistcoat and trousers, black bow tie
+    character("male", "amber", "parted_side_bangs", "black",
+              [(DRESS_SHIRT, "white"), (WAISTCOAT, "black"), (PANTS, "black"), (SHOES, "black"), (NECK_BOW, "black")]),
+    # hired server: pink maid
+    maid("light", "sara", "blonde", skirt="pink", bow="pink"),
+    # hired technician: navy work maid with a half apron and kerchief
+    maid("bronze", "half_up", "black", skirt="navy", bow="yellow", apron=APRON_HALF, headwear=KERCHIEF, socks="black"),
 ]
 
 CUSTOMERS = [
@@ -234,8 +256,17 @@ def write_credits():
         for url in credit.get("urls", []):
             lines.append(f"- {url}")
         lines.append("")
+    section = "\n".join(lines[2:])  # from "## Character sprites" on
+    # Only replace the "## Character sprites" section; other sections (e.g. audio) are kept.
+    old = open(CREDITS_FILE).read() if os.path.exists(CREDITS_FILE) else "# Credits\n\n"
+    start = old.find("## Character sprites")
+    if start == -1:
+        new = old.rstrip() + "\n\n" + section
+    else:
+        end = old.find("\n## ", start + 1)
+        new = old[:start] + section.rstrip() + ("\n" + old[end:] if end != -1 else "")
     with open(CREDITS_FILE, "w") as f:
-        f.write("\n".join(lines))
+        f.write(new.rstrip() + "\n")
     print("wrote", os.path.relpath(CREDITS_FILE, os.path.join(ROOT, "..")))
 
 

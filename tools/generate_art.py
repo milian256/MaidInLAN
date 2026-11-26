@@ -32,11 +32,14 @@ def c(hex_str, alpha=255):
 # ---------------------------------------------------------------- palette
 PAL = {
     "outline": c("1c1426"),
-    "wood_a": c("6e4c3a"), "wood_b": c("644434"), "wood_seam": c("4d3329"),
-    "carpet": c("3a2d57"), "carpet_dot": c("46376a"), "carpet_dark": c("33284d"),
-    "tile_a": c("5b4e70"), "tile_b": c("4d4162"), "grout": c("41375a"),
-    "tech": c("292536"), "tech_line": c("35506a"),
-    "mat": c("5c2f3c"), "mat_edge": c("74404c"),
+    # floor: "warm oak cafe" theme
+    "wood_a": c("b07a4a"), "wood_b": c("a46f42"), "wood_c": c("b98452"), "wood_d": c("9c6a40"),
+    "wood_seam": c("7d5233"),
+    "carpet": c("8a4a3c"), "carpet_dot": c("9c5a49"), "carpet_dark": c("7c4235"), "carpet_centre": c("c98a5a"),
+    "tile_a": c("e8dcc4"), "tile_b": c("cdbf9f"), "grout": c("a89a7c"),
+    "tech": c("4a4038"), "tech_line": c("8a6a4a"), "tech_screw": c("c8b89a"),
+    "mat": c("6b4a30"), "mat_edge": c("8a6440"),
+    "rug": c("7e2f3a"), "rug_dark": c("6a2630"), "rug_border": c("e9d6b0"), "rug_pattern": c("c4924e"),
     "wall_l": c("4f4072"), "wall_r": c("433662"), "wall_cap": c("7a64a8"),
     "wainscot_l": c("3c3058"), "wainscot_r": c("342a4d"), "trim": c("6d5a96"),
     "base": c("261e38"),
@@ -118,45 +121,73 @@ def line(img, pts, col, width=1):
 
 
 # ---------------------------------------------------------------- floor tiles (32x32)
+# Wood and carpet are drawn as one seamless 128x128 patch (4x4 tiles) each. The level picks the
+# piece of the patch that matches each cell's position, so the floor repeats only every 4 tiles
+# and planks run across tile borders, instead of every single tile looking the same.
+PATCH = 4 * TILE  # 128 px
+
+
 def floor_tile(fn):
     img = Image.new("RGBA", (TILE, TILE), (0, 0, 0, 0))
     rect(img, 0, 0, TILE - 1, TILE - 1, fn)
     return img
 
 
-def wood(variant):
-    def fn(x, y):
-        plank = y // 8
-        yy = y % 8
-        if yy == 7:
-            return PAL["wood_seam"]
-        joint = (plank * 13 + variant * 19) % 32
-        if x == joint:
-            return PAL["wood_seam"]
-        if x == (joint + 1) % 32:
-            return shade(PAL["wood_a"], 1.12)
-        base = PAL["wood_a"] if (plank + variant) % 2 == 0 else PAL["wood_b"]
-        if yy == 0:
-            base = shade(base, 1.1)  # top edge of each plank catches light
-        grain = hash01((x + plank * 7) // 5, plank, 3 + variant)
-        if grain > 0.82 and yy in (2, 5):
-            return shade(base, 0.9)  # grain streaks
-        if hash01(x, y, 9 + variant) > 0.97:
-            return shade(base, 0.85)
-        return base
-    return fn
+def floor_patch(fn):
+    img = Image.new("RGBA", (PATCH, PATCH), (0, 0, 0, 0))
+    rect(img, 0, 0, PATCH - 1, PATCH - 1, fn)
+    return img
 
 
-def carpet(variant):
-    def fn(x, y):
-        # a subtle diamond pattern, like a gaming-centre carpet
-        dx, dy = (x + variant * 8) % 16 - 8, y % 16 - 8
-        if abs(dx) + abs(dy) == 6:
-            return PAL["carpet_dot"]
-        if abs(dx) + abs(dy) <= 1:
-            return c("5a4888")
-        return PAL["carpet_dark"] if hash01(x, y, 11 + variant) > 0.92 else PAL["carpet"]
-    return fn
+PLANK_H = 8  # px per plank row -> 16 rows in a patch
+
+
+def _plank_joints(row):
+    """Where the planks of one row end. The row wraps around, so the patch tiles seamlessly."""
+    first = int(hash01(row, 1, 21) * PATCH)
+    joints, x, i = [first], first, 0
+    while True:
+        x += 36 + int(hash01(row, i, 22) * 52)  # planks 36..87 px long
+        i += 1
+        if x >= first + PATCH - 30:  # the last plank (which wraps around) stays at least 30 px long
+            return sorted(joints)
+        joints.append(x % PATCH)
+
+
+_JOINTS = [_plank_joints(r) for r in range(PATCH // PLANK_H)]
+_WOODS = ("wood_a", "wood_b", "wood_c", "wood_d")
+
+
+def wood_patch(x, y):
+    row, yy = y // PLANK_H, y % PLANK_H
+    if yy == PLANK_H - 1:
+        return PAL["wood_seam"]
+    joints = _JOINTS[row]
+    if x in joints:
+        return PAL["wood_seam"]
+    # which plank of the row we are on (planks wrap around the patch edge)
+    plank = sum(1 for j in joints if j < x) % len(joints)
+    base = PAL[_WOODS[int(hash01(row, plank, 23) * 4)]]
+    if yy == 0:
+        base = shade(base, 1.08)  # top edge of each plank catches light
+    if (x - 1) in joints:
+        base = shade(base, 1.1)   # light edge right after a joint
+    grain = hash01((x + row * 11) // 6, row, 24 + plank)
+    if grain > 0.8 and yy in (2, 5):
+        return shade(base, 0.92)  # grain streaks along the plank
+    if hash01(x, y, 25) > 0.975:
+        return shade(base, 0.88)
+    return base
+
+
+def carpet_patch(x, y):
+    # diamond motif every 16 px; 16 divides 128, so the pattern runs on across tile and patch borders
+    dx, dy = x % 16 - 8, y % 16 - 8
+    if abs(dx) + abs(dy) == 6:
+        return PAL["carpet_dot"]
+    if abs(dx) + abs(dy) <= 1:
+        return PAL["carpet_centre"]
+    return PAL["carpet_dark"] if hash01(x, y, 11) > 0.92 else PAL["carpet"]
 
 
 def checker(x, y):
@@ -164,7 +195,7 @@ def checker(x, y):
         return PAL["grout"]
     base = PAL["tile_a"] if (x // 16 + y // 16) % 2 == 0 else PAL["tile_b"]
     if x % 16 == 0 or y % 16 == 0:
-        return shade(base, 1.12)
+        return shade(base, 1.08)
     return base
 
 
@@ -172,16 +203,17 @@ def tech(x, y):
     if x in (0, 31) or y in (0, 31):
         return PAL["tech_line"]
     if 10 <= x <= 21 and y in (12, 15, 18):
-        return c("1d1a28")  # floor vent
+        return shade(PAL["tech"], 0.7)  # floor vent
     if (x, y) in ((3, 3), (28, 3), (3, 28), (28, 28)):
-        return PAL["metal_light"]  # screws
+        return PAL["tech_screw"]
     return PAL["tech"]
 
 
 def mat(x, y):
-    if x in (0, 31) or y in (0, 31):
+    """Door mat, 64x32: two tiles that together make one mat."""
+    if x in (0, 63) or y in (0, 31):
         return PAL["outline"]
-    if x in (2, 29) or y in (2, 29):
+    if x in (2, 61) or y in (2, 29):
         return PAL["mat_edge"]
     if (y // 3) % 2 == 0 and 4 <= y <= 27:
         return shade(PAL["mat"], 1.1)
@@ -189,8 +221,48 @@ def mat(x, y):
 
 
 def make_floor():
-    tiles = [wood(0), wood(1), carpet(0), carpet(1), checker, tech, mat]
-    save(sheet_of([floor_tile(f) for f in tiles], TILE, TILE), "tiles/floor.png")
+    """floor.png (see docs/ASSETS.md): columns 0-3 wood patch, 4-7 carpet patch (4 rows each);
+    row 0 of columns 8-11: tiles, tech floor, door mat left, door mat right."""
+    sheet = Image.new("RGBA", (12 * TILE, 4 * TILE), (0, 0, 0, 0))
+    sheet.alpha_composite(floor_patch(wood_patch), (0, 0))
+    sheet.alpha_composite(floor_patch(carpet_patch), (4 * TILE, 0))
+    sheet.alpha_composite(floor_tile(checker), (8 * TILE, 0))
+    sheet.alpha_composite(floor_tile(tech), (9 * TILE, 0))
+    door_mat = Image.new("RGBA", (2 * TILE, TILE), (0, 0, 0, 0))
+    rect(door_mat, 0, 0, 2 * TILE - 1, TILE - 1, mat)
+    sheet.alpha_composite(door_mat, (10 * TILE, 0))
+    save(sheet, "tiles/floor.png")
+
+
+def make_rug():
+    """Lounge rug (160x96), lies flat on the floor: border, fringe on the short sides, a simple pattern."""
+    w, h = 160, 96
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+
+    def fn(x, y):
+        if x < 4 or x > w - 5:  # fringe
+            return PAL["rug_border"] if y % 3 != 2 and 6 <= y <= h - 7 else None
+        x0 = x - 4
+        rw = w - 8
+        if y in (0, h - 1) or x0 in (0, rw - 1):
+            return PAL["outline"]
+        if y in (4, h - 5) or x0 in (4, rw - 5) or y in (1, 2, 3, h - 2, h - 3, h - 4) or x0 in (1, 2, 3, rw - 2, rw - 3, rw - 4):
+            return PAL["rug_border"]
+        if y in (7, h - 8) or x0 in (7, rw - 8):
+            return PAL["rug_pattern"]
+        cx, cy = abs(x0 - rw // 2), abs(y - h // 2)
+        d = int(cx * 0.6 + cy)          # "diamond distance" from the centre
+        if d in (24, 25):
+            return PAL["rug_pattern"]   # big diamond outline
+        if d in (14, 15):
+            return PAL["rug_border"]    # small diamond inside it
+        if d < 6:
+            return PAL["rug_pattern"]   # centre medallion
+        if (x0 + y) % 12 == 0 or (x0 - y) % 12 == 0:
+            return PAL["rug_dark"]      # fine woven lattice
+        return PAL["rug"]
+    rect(img, 0, 0, w - 1, h - 1, fn)
+    save(img, "objects/rug.png")
 
 
 # ---------------------------------------------------------------- walls (back wall: 2 tiles = 64 px tall)
@@ -935,6 +1007,7 @@ def save(img, rel):
 
 if __name__ == "__main__":
     make_floor()
+    make_rug()
     make_walls()
     make_station()
     make_counter()
