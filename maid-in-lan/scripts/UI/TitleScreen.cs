@@ -1,4 +1,5 @@
 using Godot;
+using MaidInLAN.Audio;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
 
@@ -13,6 +14,8 @@ public partial class TitleScreen : Control
         var continueButton = GetNode<Button>("%ContinueButton");
         var newGameButton = GetNode<Button>("%StartButton");
         GetNode<Button>("%QuitButton").Pressed += () => GetTree().Quit();
+        VolumeSliders.AddTo(GetNode<Container>("Center/VBox"), before: GetNode("Center/VBox/Note"));
+        AudioManager.Instance?.PlayMusic(MusicTrack.Title);
 
         SaveData save = SaveSystem.Load();
         continueButton.Visible = save != null;

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using MaidInLAN.Audio;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
 using MaidInLAN.World;
@@ -78,6 +79,7 @@ public partial class Hud : CanvasLayer
         _summaryPrestige = GetNode<Label>("%SummaryPrestige");
         _skillsTitle = GetNode<Label>("%SkillsTitle");
         _pause = GetNode<Control>("%Pause");
+        VolumeSliders.AddTo(GetNode<Container>("Pause/Center/Panel/VBox"), before: GetNode("%ResumeButton"));
 
         GetNode<TextureRect>("%MoneyIcon").Texture = Icons.Get(IconId.Coin);
         GetNode<TextureRect>("%PrestigeIcon").Texture = Icons.Get(IconId.Star);
@@ -129,6 +131,8 @@ public partial class Hud : CanvasLayer
     public override void _ExitTree()
     {
         if (GameManager.Instance != null) GameManager.Instance.CafeEventRaised -= OnCafeEvent;
+        // Leaving the game from the pause menu must not keep the music muffled on the title screen.
+        AudioManager.Instance?.SetMusicMuffled(false);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -143,6 +147,7 @@ public partial class Hud : CanvasLayer
     {
         GetTree().Paused = paused;
         _pause.Visible = paused;
+        AudioManager.Instance?.SetMusicMuffled(paused);
         if (paused) GetNode<Button>("%ResumeButton").GrabFocus();
     }
 

@@ -9,7 +9,8 @@
   That's correct depth sorting, but an outline/silhouette shader would help.
 - **Distance is not validated in the rules**: the client only lets you interact when close, but
   `LocalCafeSession` itself trusts the command (the server should check).
-- **No sound or music** yet.
+- **Sound volumes are rough guesses** (`SfxFiles` in `scripts/Audio/AudioManager.cs`); some sounds may
+  need a different file or loudness once everyone has played with them.
 - **AI employees walk through the player and each other** (they have no physics body); the player can
   also block nothing. Fine for now; collision avoidance would be the next step.
 - **Staff balancing is rough**: in the soak test two employees keep satisfaction near 100% on their own.
@@ -45,7 +46,7 @@ Each task mostly touches one area, so you can work in parallel without merge con
 6. *Second employee locally:* add a second `Player` with `PlayerId = 2`, `Look = 1` and separate input
    actions (e.g. arrow keys + Enter). Great preparation for co-op, and needs a second `PlayerState`.
 7. *Repair mini-game:* instead of only holding E, show a short sequence ("press ↑ ↓ ←") in the hold bar.
-8. *Sounds:* `AudioStreamPlayer` for order ready, crash, cash (free CC0 sounds from e.g. kenney.nl).
+8. *More sound:* quiet café ambience (keyboard clicks, chatter), PC fan noise, a faster music track near closing time.
 
 **UI**
 9. *Order ticket list on the counter* or a small mini-map of which PCs need attention.

@@ -1,4 +1,5 @@
 using Godot;
+using MaidInLAN.Audio;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
 
@@ -19,6 +20,7 @@ public partial class StaffView : Node2D
     private Label _name;
     private Facing _facing = Facing.Down;
     private float _walkTime;
+    private Footsteps _footsteps;
 
     public override void _Ready()
     {
@@ -27,6 +29,7 @@ public partial class StaffView : Node2D
         _workBar = GetNode<Node2D>("WorkBar");
         _workFill = GetNode<ColorRect>("WorkBar/Fill");
         _name = GetNode<Label>("Name");
+        _footsteps = Footsteps.Attach(this, volumeDb: -12f); // quieter than the player
     }
 
     public override void _Process(double delta)
@@ -55,6 +58,7 @@ public partial class StaffView : Node2D
             _walkTime = 0;
         }
         _sprite.Frame = LpcSheet.Walk(staff.Look, 4, _facing, _walkTime, walking); // 4 walk rows per look
+        _footsteps.Update(_walkTime, walking);
 
         var actor = state.GetPlayer(StaffId);
         var order = actor?.CarriedOrderId is int id ? state.GetOrder(id) : null;

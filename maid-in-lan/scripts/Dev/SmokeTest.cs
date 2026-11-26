@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using MaidInLAN.Audio;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
 using MaidInLAN.UI;
@@ -64,6 +65,17 @@ public partial class SmokeTest : Node
         {
             await Frames(5);
             var session = _game.LocalSession;
+
+            // --- audio: autoload, buses, files, event sounds, music
+            var audio = AudioManager.Instance;
+            Check(audio != null, "AudioManager autoload exists");
+            Check(AudioServer.GetBusIndex(AudioManager.MusicBus) > 0 && AudioServer.GetBusIndex(AudioManager.SfxBus) > 0,
+                "Music and SFX audio buses exist");
+            Check(audio.MissingFiles.Count == 0, $"all audio files load ({string.Join(", ", audio.MissingFiles)})");
+            Check(AudioManager.SoundForEvent(CafeEventType.OrderTaken) == Sfx.OrderTaken, "taking an order pops");
+            Check(audio.VariantCount(Sfx.OrderTaken) == 3, "the order pop rotates between 3 variants");
+            Check(audio.CurrentTrack == MusicTrack.Cafe, "café music plays during the shift");
+            Check(_player.GetChildren().OfType<Footsteps>().Any(), "the player has footstep sounds");
             var state = session.State;
             Check(state.Phase == ShiftPhase.Running, "shift is running");
             Check(state.Equipment.Count(e => e.Kind == EquipmentKind.Computer) == 6, "6 PCs registered from the scene");

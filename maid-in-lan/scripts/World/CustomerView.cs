@@ -1,4 +1,5 @@
 using Godot;
+using MaidInLAN.Audio;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
 
@@ -33,6 +34,7 @@ public partial class CustomerView : Node2D
     private Sprite2D _shadow;
     private Vector2 _standOffset;
     private float _walkTime;
+    private Footsteps _footsteps;
 
     public override void _Ready()
     {
@@ -40,6 +42,7 @@ public partial class CustomerView : Node2D
         _mood = GetNode<Sprite2D>("Mood");
         _shadow = GetNode<Sprite2D>("Shadow");
         _standOffset = _sprite.Offset;
+        _footsteps = Footsteps.Attach(this, volumeDb: -16f); // guests are background noise
     }
 
     public void Setup(CustomerState customer, ComputerStation station, Vector2 door, float walkTime)
@@ -107,6 +110,7 @@ public partial class CustomerView : Node2D
             _sprite.Offset = _standOffset + SitOffset;
         }
         _shadow.Visible = walking;
+        _footsteps.Update(_walkTime, walking);
     }
 
     /// <summary>Seat position, nudged 1px up so the chair's backrest is drawn in front of the customer.</summary>

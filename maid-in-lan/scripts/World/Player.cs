@@ -1,4 +1,5 @@
 using Godot;
+using MaidInLAN.Audio;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
 
@@ -33,6 +34,7 @@ public partial class Player : CharacterBody2D
     private Node2D _staminaBar;
     private ColorRect _staminaFill;
     private CpuParticles2D _sprintDust;
+    private Footsteps _footsteps;
 
     private IInteractable _holdTarget;
     private float _holdTime;
@@ -55,6 +57,7 @@ public partial class Player : CharacterBody2D
         _staminaBar = GetNode<Node2D>("StaminaBar");
         _staminaFill = GetNode<ColorRect>("StaminaBar/Fill");
         _sprintDust = GetNode<CpuParticles2D>("SprintDust");
+        _footsteps = Footsteps.Attach(this, volumeDb: -6f);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -222,6 +225,7 @@ public partial class Player : CharacterBody2D
 
         // employee.png: 4 walk rows per look (see LpcSheet)
         _sprite.Frame = LpcSheet.Walk(Look, 4, _facing, _walkTime, moving);
+        _footsteps.Update(_walkTime, moving);
 
         var me = state?.GetPlayer(PlayerId);
         UpdateStamina(me);

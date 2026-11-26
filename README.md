@@ -89,9 +89,12 @@ maid-in-lan/                 Godot project (open this folder in Godot)
     Core/                    Pure C# game rules + state (NO Godot types) - future shared server code
     Game/                    GameManager: creates the session, ticks it, debug keys
     World/                   Node scripts for things in the café (player, stations, customers...)
-    UI/                      HUD and title screen
+    UI/                      HUD, title screen, volume sliders
+    Audio/                   AudioManager (autoload: music, sound effects, volume) + Footsteps
     Dev/                     SmokeTest
   art/                       Pixel art PNGs + TileSets (see docs/ASSETS.md)
+  audio/                     Music + sound effects (CC0, see audio/CREDITS.md)
+  default_bus_layout.tres    Audio buses: Master -> Music, SFX
   fonts/                     Jersey 10 pixel font (OFL)
   ui/theme.tres              Shared UI theme (font, panels, buttons, bars)
 tools/generate_art.py        Draws floors, walls, furniture, icons (Python + Pillow, optional)
