@@ -16,122 +16,122 @@ namespace MaidInLAN.Game;
 /// </summary>
 public partial class GameManager : Node
 {
-    public static GameManager Instance { get; private set; }
+	public static GameManager Instance { get; private set; }
 
-    /// <summary>Which employee this client controls. With a server, the server assigns it.</summary>
-    [Export] public int LocalPlayerId { get; set; } = 1;
+	/// <summary>Which employee this client controls. With a server, the server assigns it.</summary>
+	[Export] public int LocalPlayerId { get; set; } = 1;
 
-    /// <summary>0 = different every time. Set a number to replay the same shift (useful when debugging).</summary>
-    [Export] public int RandomSeed { get; set; }
+	/// <summary>0 = different every time. Set a number to replay the same shift (useful when debugging).</summary>
+	[Export] public int RandomSeed { get; set; }
 
-    /// <summary>Save progress at the end of each day. The smoke test turns this off.</summary>
-    [Export] public bool AutoSave { get; set; } = true;
+	/// <summary>Save progress at the end of each day. The smoke test turns this off.</summary>
+	[Export] public bool AutoSave { get; set; } = true;
 
-    /// <summary>Set by the title screen before Main is loaded: the save to continue, or null for a new game.</summary>
-    public static SaveData SaveToLoad { get; set; }
+	/// <summary>Set by the title screen before Main is loaded: the save to continue, or null for a new game.</summary>
+	public static SaveData SaveToLoad { get; set; }
 
-    public ShiftRules Rules { get; } = new();
-    public ICafeSession Session { get; private set; }
-    public LocalCafeSession LocalSession => Session as LocalCafeSession;
+	public ShiftRules Rules { get; } = new();
+	public ICafeSession Session { get; private set; }
+	public LocalCafeSession LocalSession => Session as LocalCafeSession;
 
-    private CafeWorld _cafe;
+	private CafeWorld _cafe;
 
-    /// <summary>Forwarded session events. Subscribe in _Ready - it exists before the session is created.</summary>
-    public event Action<CafeEvent> CafeEventRaised;
+	/// <summary>Forwarded session events. Subscribe in _Ready - it exists before the session is created.</summary>
+	public event Action<CafeEvent> CafeEventRaised;
 
-    public override void _EnterTree() => Instance = this;
+	public override void _EnterTree() => Instance = this;
 
-    public override void _ExitTree()
-    {
-        if (Instance == this) Instance = null;
-    }
+	public override void _ExitTree()
+	{
+		if (Instance == this) Instance = null;
+	}
 
-    public override void _Ready()
-    {
-        // Children's _Ready runs before ours, so every station and slot has already joined its group.
-        // The level decides which places exist; the rules (and the save) decide what is built there.
-        var slots = new List<SlotInfo>();
-        foreach (var station in GetTree().GetNodesInGroup(ComputerStation.Group).OfType<ComputerStation>()
-                     .OrderBy(s => s.StationId.Length).ThenBy(s => s.StationId)) // pc2 before pc10
-            slots.Add(new SlotInfo(station.StationId, station.DisplayName, SlotKind.PcStation, station.BuiltAtStart ? 1 : 0));
-        foreach (var decor in GetTree().GetNodesInGroup(DecorSlot.Group).OfType<DecorSlot>())
-            slots.Add(new SlotInfo(decor.SlotId, decor.DisplayName, SlotKind.Decor, 1, decor.StartItem));
+	public override void _Ready()
+	{
+		// Children's _Ready runs before ours, so every station and slot has already joined its group.
+		// The level decides which places exist; the rules (and the save) decide what is built there.
+		var slots = new List<SlotInfo>();
+		foreach (var station in GetTree().GetNodesInGroup(ComputerStation.Group).OfType<ComputerStation>()
+					 .OrderBy(s => s.StationId.Length).ThenBy(s => s.StationId)) // pc2 before pc10
+			slots.Add(new SlotInfo(station.StationId, station.DisplayName, SlotKind.PcStation, station.BuiltAtStart ? 1 : 0));
+		foreach (var decor in GetTree().GetNodesInGroup(DecorSlot.Group).OfType<DecorSlot>())
+			slots.Add(new SlotInfo(decor.SlotId, decor.DisplayName, SlotKind.Decor, 1, decor.StartItem));
 
-        _cafe = GetNode<CafeWorld>("Cafe");
-        Session = new LocalCafeSession(slots, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
-        SaveToLoad = null;
-        RefreshLayout();
-        Session.EventRaised += e =>
-        {
-            // Handy when debugging: every café event appears in Godot's Output panel.
-            if (OS.IsDebugBuild()) GD.Print($"[cafe] {e.Type}: {e.Message}");
-            if (e.Type == CafeEventType.ShiftEnded) SaveProgress();
-            CafeEventRaised?.Invoke(e);
-        };
-        Session.StartShift();
-    }
+		_cafe = GetNode<CafeWorld>("Cafe");
+		Session = new LocalCafeSession(slots, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
+		SaveToLoad = null;
+		RefreshLayout();
+		Session.EventRaised += e =>
+		{
+			// Handy when debugging: every café event appears in Godot's Output panel.
+			if (OS.IsDebugBuild()) GD.Print($"[cafe] {e.Type}: {e.Message}");
+			if (e.Type == CafeEventType.ShiftEnded) SaveProgress();
+			CafeEventRaised?.Invoke(e);
+		};
+		Session.StartShift();
+	}
 
-    public override void _Process(double delta) => Session?.Update(delta);
+	public override void _Process(double delta) => Session?.Update(delta);
 
-    public void StartNextShift()
-    {
-        SaveProgress(); // skill points, staff and buildings may have changed on the summary screens
-        RefreshLayout(); // new PCs and furniture change where people can walk
-        Session.StartShift();
-    }
+	public void StartNextShift()
+	{
+		SaveProgress(); // skill points, staff and buildings may have changed on the summary screens
+		RefreshLayout(); // new PCs and furniture change where people can walk
+		Session.StartShift();
+	}
 
-    /// <summary>Makes the level match what is built, then tells the rules where everything is (for the AI).</summary>
-    private void RefreshLayout()
-    {
-        _cafe.ApplyBuildState(Session.State);
-        if (LocalSession != null) LocalSession.Layout = _cafe.BuildLayout();
-    }
+	/// <summary>Makes the level match what is built, then tells the rules where everything is (for the AI).</summary>
+	private void RefreshLayout()
+	{
+		_cafe.ApplyBuildState(Session.State);
+		if (LocalSession != null) LocalSession.Layout = _cafe.BuildLayout();
+	}
 
-    /// <summary>Saves between days. A day that is still running is never saved (quitting mid-day loses it).</summary>
-    public void SaveProgress()
-    {
-        // Headless runs are automated tests - they must never overwrite a real player's save.
-        bool headless = DisplayServer.GetName() == "headless";
-        if (AutoSave && !headless && LocalSession != null && Session.State.Phase == ShiftPhase.Ended)
-            SaveSystem.Save(LocalSession.CreateSaveData());
-    }
+	/// <summary>Saves between days. A day that is still running is never saved (quitting mid-day loses it).</summary>
+	public void SaveProgress()
+	{
+		// Headless runs are automated tests - they must never overwrite a real player's save.
+		bool headless = DisplayServer.GetName() == "headless";
+		if (AutoSave && !headless && LocalSession != null && Session.State.Phase == ShiftPhase.Ended)
+			SaveSystem.Save(LocalSession.CreateSaveData());
+	}
 
-    public void GoToTitle()
-    {
-        SaveProgress();
-        GetTree().Paused = false;
-        GetTree().ChangeSceneToFile("res://scenes/main/TitleScreen.tscn");
-    }
+	public void GoToTitle()
+	{
+		SaveProgress();
+		GetTree().Paused = false;
+		GetTree().ChangeSceneToFile("res://scenes/main/TitleScreen.tscn");
+	}
 
-    // Developer shortcuts - only in debug builds (i.e. when run from the editor).
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (!OS.IsDebugBuild() || LocalSession == null) return;
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
+	// Developer shortcuts - only in debug builds (i.e. when run from the editor).
+	public override void _UnhandledInput(InputEvent @event)
+	{
+		if (!OS.IsDebugBuild() || LocalSession == null) return;
+		if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
 
-        var state = Session.State;
-        switch (key.Keycode)
-        {
-            case Key.F1:
-                LocalSession.DebugSpawnCustomer();
-                break;
-            case Key.F2:
-                var playing = state.Customers.FirstOrDefault(c => c.Phase == CustomerPhase.Playing);
-                if (playing != null) LocalSession.DebugBreak(playing.StationId);
-                break;
-            case Key.F3:
-                LocalSession.DebugBreak(LocalCafeSession.NetworkId);
-                break;
-            case Key.F4:
-                var customer = state.Customers.FirstOrDefault(c => c.Phase == CustomerPhase.Playing);
-                if (customer != null) LocalSession.DebugMakeCustomerOrder(customer.Id);
-                break;
-            case Key.F5:
-                LocalSession.DebugEndShift();
-                break;
-            default:
-                return;
-        }
-        GetViewport().SetInputAsHandled();
-    }
+		var state = Session.State;
+		switch (key.Keycode)
+		{
+			case Key.F1:
+				LocalSession.DebugSpawnCustomer();
+				break;
+			case Key.F2:
+				var playing = state.Customers.FirstOrDefault(c => c.Phase == CustomerPhase.Playing);
+				if (playing != null) LocalSession.DebugBreak(playing.StationId);
+				break;
+			case Key.F3:
+				LocalSession.DebugBreak(LocalCafeSession.NetworkId);
+				break;
+			case Key.F4:
+				var customer = state.Customers.FirstOrDefault(c => c.Phase == CustomerPhase.Playing);
+				if (customer != null) LocalSession.DebugMakeCustomerOrder(customer.Id);
+				break;
+			case Key.F5:
+				LocalSession.DebugEndShift();
+				break;
+			default:
+				return;
+		}
+		GetViewport().SetInputAsHandled();
+	}
 }
