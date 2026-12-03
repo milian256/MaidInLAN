@@ -93,6 +93,10 @@ public class PlayerState
     public int RepairPoints { get; set; }
     public int ServicePoints { get; set; }
     public int StaminaPoints { get; set; }
+    
+    /// <summary>Where the player's character is, in world pixels. Reported by the client every physics frame.</summary>
+    public Point2 Position { get; set; }
+    
 }
 
 public class EquipmentState

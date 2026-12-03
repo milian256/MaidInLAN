@@ -50,12 +50,12 @@ public partial class StaffPanel : Control
         int wages = state.Staff.Sum(s => s.DailyWage);
         _hiredTitle.Text = $"Your staff ({state.Staff.Count}/{StaffRules.MaxStaff}) - wages ${wages} every evening";
         foreach (var staff in state.Staff)
-            AddRow(_hiredList, staff, "Fire", true, () => session.FireStaff(staff.Id));
+            AddRow(_hiredList, staff, "Fire", true, () => session.FireStaff(staff.Id, GameManager.Instance.LocalPlayerId));
         if (state.Staff.Count == 0) _hiredList.AddChild(new Label { Text = "Nobody yet - you run the café alone.", Modulate = new Color(1, 1, 1, 0.6f) });
 
         bool full = state.Staff.Count >= StaffRules.MaxStaff;
         foreach (var candidate in state.Candidates)
-            AddRow(_candidateList, candidate, "Hire", !full, () => session.HireStaff(candidate.Id));
+            AddRow(_candidateList, candidate, "Hire", !full, () => session.HireStaff(candidate.Id, GameManager.Instance.LocalPlayerId));
         if (state.Candidates.Count == 0) _candidateList.AddChild(new Label { Text = "No applicants left today.", Modulate = new Color(1, 1, 1, 0.6f) });
     }
 

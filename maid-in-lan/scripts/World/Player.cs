@@ -83,6 +83,9 @@ public partial class Player : CharacterBody2D
         Velocity = input * speed;
         MoveAndSlide();
 
+        // Tell the session where we are now (after moving), so it is in the state for everyone.
+        session?.ReportPosition(PlayerId, new Point2(GlobalPosition.X, GlobalPosition.Y));
+
         UpdateLooks(input, (float)delta, session);
 
         CurrentTarget = shiftRunning ? FindNearestTarget() : null;
