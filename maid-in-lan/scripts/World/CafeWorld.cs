@@ -57,6 +57,29 @@ public partial class CafeWorld : Node2D
     {
         SyncCustomers();
         SyncStaff();
+        SyncOtherPlayers();
+    }
+
+    private readonly Dictionary<int, RemotePlayerView> _otherPlayers = new();
+
+    /// <summary>Create a view for every other human player.</summary>
+    private void SyncOtherPlayers()
+    {
+        var game = GameManager.Instance;
+        var state = game?.Session?.State;
+        if (state == null) return;
+
+        foreach (var player in state.Players)
+        {
+            if (player.Id == game.LocalPlayerId) continue;     // that's me
+            if (state.GetStaff(player.Id) != null) continue;   // AI staff are drawn already
+            if (_otherPlayers.ContainsKey(player.Id)) continue;
+
+            var view = new RemotePlayerView { PlayerId = player.Id };
+            _entities.AddChild(view);
+            _otherPlayers[player.Id] = view;
+            view.TreeExiting += () => _otherPlayers.Remove(player.Id);
+        }
     }
 
     /// <summary>Create a StaffView for each hired employee; views remove themselves when fired.</summary>

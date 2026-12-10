@@ -11,6 +11,7 @@ public partial class TitleScreen : Control
     private const string MainScene = "res://scenes/main/Main.tscn";
     private HubConnection _connection;
     private CafeState _serverState;
+    private int _myPlayerId;
 
     public override void _Ready()
     {
@@ -48,15 +49,16 @@ public partial class TitleScreen : Control
     _connection.On<CafeState>("Snapshot", state => _serverState = state);
 
     await _connection.StartAsync();
+    _myPlayerId = await _connection.InvokeAsync<int>("Join");
     GD.Print("Connected to the server!");
     }
 
     private void StartGame(SaveData save)
     {
         GameManager.SaveToLoad = save;
-        if (_serverState != null)
+        if (_serverState != null && _myPlayerId != 0)
         {
-            GameManager.ServerSession = new ServerCafeSession(_connection, _serverState);
+            GameManager.ServerSession = new ServerCafeSession(_connection, _serverState, _myPlayerId);
         }
         GetTree().ChangeSceneToFile(MainScene);
     }

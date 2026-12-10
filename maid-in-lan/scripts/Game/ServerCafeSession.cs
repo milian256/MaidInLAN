@@ -9,12 +9,16 @@ public class ServerCafeSession : ICafeSession
 {
     private readonly HubConnection _connection;
     private CafeState _newest;
+    private int _frames;
+
+    public int MyPlayerId { get; }
 
     public CafeState State { get; private set; }
     public event Action<CafeEvent> EventRaised;
 
-    public ServerCafeSession(HubConnection connection, CafeState firstState)
+    public ServerCafeSession(HubConnection connection, CafeState firstState, int myPlayerId)
     {
+        MyPlayerId = myPlayerId;
         _connection = connection;
         State = firstState;
         _newest = firstState;
@@ -31,10 +35,15 @@ public class ServerCafeSession : ICafeSession
     public void ServeOrder(int playerId, int customerId) => _connection.SendAsync("ServeOrder", customerId);
     public void RepairEquipment(int playerId, string equipmentId) => _connection.SendAsync("RepairEquipment", equipmentId);
 
+    // Called 60 times a second; sending every 4th time is plenty
+    public void ReportPosition(int playerId, Point2 position)
+    {
+        if (++_frames % 4 == 0) _connection.SendAsync("ReportPosition", position.X, position.Y);
+    }
+
     // Not connected to the server yet
     public void StartShift() { }
     public void UpdateMovement(int playerId, bool isMoving, bool wantsToSprint, double delta) { }
-    public void ReportPosition(int playerId, Point2 position) { }
     public void SpendSkillPoint(int playerId, Skill skill) { }
     public void HireStaff(int candidateId, int playerId) { }
     public void FireStaff(int staffId, int playerId) { }

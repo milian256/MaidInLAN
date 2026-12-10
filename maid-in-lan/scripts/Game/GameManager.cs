@@ -62,6 +62,11 @@ public partial class GameManager : Node
 		_cafe = GetNode<CafeWorld>("Cafe");
 		Session = ServerSession ?? new LocalCafeSession(slots, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
 		ServerSession = null;
+		if (Session is ServerCafeSession server)
+		{
+			LocalPlayerId = server.MyPlayerId;
+			_cafe.GetNode<Player>("Entities/Player").PlayerId = server.MyPlayerId;
+		}
 		SaveToLoad = null;
 		RefreshLayout();
 		Session.EventRaised += e =>

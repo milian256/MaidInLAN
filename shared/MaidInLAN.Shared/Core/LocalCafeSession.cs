@@ -245,6 +245,26 @@ public class LocalCafeSession : ICafeSession
         StaminaRules.Apply(player, isMoving, wantsToSprint && IsRunning(), (float)delta, _rules);
     }
 
+    public void AddPlayer(int id)
+    {
+        if (State.GetPlayer(id) == null)
+            State.Players.Add(new PlayerState { Id = id, Name = $"Player {id}" });
+    }
+
+    public void RemovePlayer(int id)
+    {
+        var player = State.GetPlayer(id);
+        if (player == null) return;
+
+        // Anything they were carrying goes back to the counter
+        if (player.CarriedOrderId is int orderId && State.GetOrder(orderId) is { } order)
+        {
+            order.Status = OrderStatus.Ready;
+            order.CarriedByPlayerId = null;
+        }
+        State.Players.Remove(player);
+    }
+
     public void ReportPosition(int playerId, Point2 position)
     {
         var player = State.GetPlayer(playerId);
