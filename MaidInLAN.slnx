@@ -1,4 +1,13 @@
 <Solution>
+  <Folder Name="/maid-in-lan/">
+    <Project Path="maid-in-lan/MaidInLAN.csproj">
+      <BuildType Project="Debug" />
+    </Project>
+  </Folder>
+  <Folder Name="/server/">
+    <Project Path="server/MaidInLAN.Server/MaidInLAN.Server.csproj" />
+    <Project Path="server/TestClient/TestClient.csproj" />
+  </Folder>
   <Folder Name="/shared/">
     <Project Path="shared/MaidInLAN.Shared/MaidInLAN.Shared.csproj" />
   </Folder>

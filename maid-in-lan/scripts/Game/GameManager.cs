@@ -30,6 +30,8 @@ public partial class GameManager : Node
 	/// <summary>Set by the title screen before Main is loaded: the save to continue, or null for a new game.</summary>
 	public static SaveData SaveToLoad { get; set; }
 
+	public static ICafeSession ServerSession { get; set; }
+
 	public ShiftRules Rules { get; } = new();
 	public ICafeSession Session { get; private set; }
 	public LocalCafeSession LocalSession => Session as LocalCafeSession;
@@ -58,7 +60,13 @@ public partial class GameManager : Node
 			slots.Add(new SlotInfo(decor.SlotId, decor.DisplayName, SlotKind.Decor, 1, decor.StartItem));
 
 		_cafe = GetNode<CafeWorld>("Cafe");
-		Session = new LocalCafeSession(slots, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
+		Session = ServerSession ?? new LocalCafeSession(slots, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
+		ServerSession = null;
+		if (Session is ServerCafeSession server)
+		{
+			LocalPlayerId = server.MyPlayerId;
+			_cafe.GetNode<Player>("Entities/Player").PlayerId = server.MyPlayerId;
+		}
 		SaveToLoad = null;
 		RefreshLayout();
 		Session.EventRaised += e =>
