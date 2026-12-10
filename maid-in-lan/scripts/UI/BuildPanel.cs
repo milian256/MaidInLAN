@@ -54,7 +54,7 @@ public partial class BuildPanel : Control
         {
             if (slot.Level == 0)
                 AddRow(slot.DisplayName, "empty spot", $"Buy PC ${BuildCatalog.NewPcCost(builtPcs)}",
-                    state.Money >= BuildCatalog.NewPcCost(builtPcs), () => session.BuyPc(slot.Id));
+                    state.Money >= BuildCatalog.NewPcCost(builtPcs), () => session.BuyPc(slot.Id, GameManager.Instance.LocalPlayerId));
             else
                 AddUpgradeRow(slot, state, session);
         }
@@ -73,7 +73,7 @@ public partial class BuildPanel : Control
             return;
         }
         int cost = BuildCatalog.UpgradeCost(slot.Kind, slot.Level);
-        AddRow(slot.DisplayName, status, $"Upgrade ${cost}", state.Money >= cost, () => session.UpgradeSlot(slot.Id));
+        AddRow(slot.DisplayName, status, $"Upgrade ${cost}", state.Money >= cost, () => session.UpgradeSlot(slot.Id, GameManager.Instance.LocalPlayerId));
     }
 
     private void AddDecorRow(SlotState slot, CafeState state, ICafeSession session)
@@ -86,7 +86,7 @@ public partial class BuildPanel : Control
         var buy = new Button { Text = "Place" };
         buy.Pressed += () =>
         {
-            session.BuyDecor(slot.Id, (DecorItem)choice.GetSelectedId());
+            session.BuyDecor(slot.Id, (DecorItem)choice.GetSelectedId(), GameManager.Instance.LocalPlayerId);
             Refresh();
         };
         row.AddChild(choice);

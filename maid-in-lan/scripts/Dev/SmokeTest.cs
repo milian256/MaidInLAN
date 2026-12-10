@@ -246,8 +246,8 @@ public partial class SmokeTest : Node
             // --- hiring between days
             int serverCandidate = state.Candidates.First(c => c.Role == StaffRole.Server).Id;
             int techCandidate = state.Candidates.First(c => c.Role == StaffRole.Technician).Id;
-            session.HireStaff(serverCandidate);
-            session.HireStaff(techCandidate);
+            session.HireStaff(serverCandidate, 1);
+            session.HireStaff(techCandidate, 1);
             Check(state.Staff.Count == 2 && state.Staff.All(st => state.GetPlayer(st.Id) != null),
                 "hired a server and a technician (each is also an actor)");
             var staffPanel = _game.GetNode<StaffPanel>("Hud/StaffPanel");
@@ -321,19 +321,19 @@ public partial class SmokeTest : Node
         await Frames(3); // let the HUD notice that the day ended (a player can't be faster than that)
         state.Money = 2000; // test money
         int pcsBefore = state.Equipment.Count(e => e.Kind == EquipmentKind.Computer);
-        session.BuyPc("pc7");
+        session.BuyPc("pc7", 1);
         Check(state.GetSlot("pc7").Level == 1 && state.Equipment.Count(e => e.Kind == EquipmentKind.Computer) == pcsBefore + 1,
             "buying a PC adds a working station");
-        session.UpgradeSlot("pc1");
+        session.UpgradeSlot("pc1", 1);
         Check(state.GetSlot("pc1").Level == 2, "PC 1 upgraded to level 2");
-        session.UpgradeSlot(BuildCatalog.CounterSlotId);
+        session.UpgradeSlot(BuildCatalog.CounterSlotId, 1);
         Check(BuildCatalog.CounterPrepFactor(state.GetSlot(BuildCatalog.CounterSlotId).Level) < 1f,
             "an upgraded counter prepares faster");
         int comfortBefore = state.Comfort;
-        session.BuyDecor("lounge2", DecorItem.ArcadeCabinet);
+        session.BuyDecor("lounge2", DecorItem.ArcadeCabinet, 1);
         Check(state.Comfort > comfortBefore, $"furniture raises comfort ({comfortBefore} -> {state.Comfort})");
         state.Money = 0;
-        session.BuyPc("pc8");
+        session.BuyPc("pc8", 1);
         Check(state.GetSlot("pc8").Level == 0, "building without enough money is refused");
         state.Money = 2000;
 

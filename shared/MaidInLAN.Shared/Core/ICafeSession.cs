@@ -43,12 +43,18 @@ public interface ICafeSession
     void SpendSkillPoint(int playerId, Skill skill);
 
     /// <summary>Hire one of today's candidates (between days only). Their wage is paid every evening.</summary>
-    void HireStaff(int candidateId);
+    void HireStaff(int candidateId, int playerId);
 
-    void FireStaff(int staffId);
+    void FireStaff(int staffId, int playerId);
 
     // Building (between days only). Each command checks the price and reports problems as ActionRejected.
-    void BuyPc(string slotId);
-    void UpgradeSlot(string slotId);
-    void BuyDecor(string slotId, DecorItem item);
+    void BuyPc(string slotId, int playerId);
+    void UpgradeSlot(string slotId, int playerId);
+    void BuyDecor(string slotId, DecorItem item, int playerId);
+
+    /// <summary>
+    /// Called every physics frame with where the player's character is now (world pixels).
+    /// Local: just stores it. Server: sends it, so the other players can see where you are.
+    /// </summary>
+    void ReportPosition(int playerId, Point2 position);
 }
