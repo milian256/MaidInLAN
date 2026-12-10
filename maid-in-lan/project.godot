@@ -16,6 +16,10 @@ run/main_scene="res://scenes/main/TitleScreen.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[audio]
+
+buses/default_bus_layout="uid://dh6hhq6d1qt32"
+
 [autoload]
 
 AudioManager="*res://scripts/Audio/AudioManager.cs"
