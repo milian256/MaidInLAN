@@ -1,7 +1,7 @@
 using MaidInLAN.Core;
 using Microsoft.AspNetCore.SignalR;
 
-public class CafeService(IHubContext<CafeHub> hub) : BackgroundService
+public class CafeService(IHubContext<CafeHub> hub, CommandQueue queue) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -19,7 +19,7 @@ public class CafeService(IHubContext<CafeHub> hub) : BackgroundService
         session.EventRaised += e =>
         {
             Console.WriteLine(e.Message);
-            hub.Clients.All.SendAsync("EventRaised", e.Message); // send to every connected program
+            hub.Clients.All.SendAsync("EventRaised", $"{e.Message} (customer {e.CustomerId})");
         };
         
         // BLANK 2: open the doors
@@ -27,9 +27,15 @@ public class CafeService(IHubContext<CafeHub> hub) : BackgroundService
 
         // Tick 30 times per second, until you press Ctrl+C
         var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        while (await timer.WaitForNextTickAsync(stoppingToken))        // outer loop: runs forever
         {
-            // BLANK 3: move the café forward by one tick (1/30 of a second)
+            // 1. Empty the mailbox
+            while (queue.Commands.TryDequeue(out var command))         // inner loop: only while there's mail
+            {
+                command(session);
+            }
+
+            // 2. Move the café forward by one tick
             session.Update(1.0 / 30);
         }
     }
