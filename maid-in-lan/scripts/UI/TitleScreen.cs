@@ -44,6 +44,9 @@ public partial class TitleScreen : Control
 
     _connection.On<string>("EventRaised", text => GD.Print("[server] " + text));
 
+    _connection.On<CafeState>("Snapshot", state =>
+        GD.Print($"Money: ${state.Money}  Customers: {state.Customers.Count}  Time left: {state.ShiftTimeLeft:0}s"));
+
     await _connection.StartAsync();
     GD.Print("Connected to the server!");
     }

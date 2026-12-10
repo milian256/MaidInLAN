@@ -27,6 +27,9 @@ public class CafeService(IHubContext<CafeHub> hub, CommandQueue queue) : Backgro
 
         // Tick 30 times per second, until you press Ctrl+C
         var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30));
+
+        int ticks = 0;
+
         while (await timer.WaitForNextTickAsync(stoppingToken))        // outer loop: runs forever
         {
             // 1. Empty the mailbox
@@ -37,6 +40,16 @@ public class CafeService(IHubContext<CafeHub> hub, CommandQueue queue) : Backgro
 
             // 2. Move the café forward by one tick
             session.Update(1.0 / 30);
+
+            // When a day ends, start the next one (so the server never goes quiet)
+            if (session.State.Phase == ShiftPhase.Ended) session.StartShift();
+
+            // 30 ticks = 1 second. Once a second, send the whole café to everyone.
+            ticks++;
+            if (ticks % 30 == 0)
+            {
+                await hub.Clients.All.SendAsync("Snapshot", session.State);
+            }
         }
     }
 }
