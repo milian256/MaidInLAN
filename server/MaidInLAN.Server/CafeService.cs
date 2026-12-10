@@ -46,7 +46,7 @@ public class CafeService(IHubContext<CafeHub> hub, CommandQueue queue) : Backgro
 
             // 30 ticks = 1 second. Once a second, send the whole café to everyone.
             ticks++;
-            if (ticks % 30 == 0)
+            if (ticks % 3 == 0)
             {
                 await hub.Clients.All.SendAsync("Snapshot", session.State);
             }

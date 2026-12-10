@@ -17,5 +17,10 @@ public class CafeHub(CommandQueue queue) : Hub
     {
     queue.Commands.Enqueue(session => session.ServeOrder(1, customerId));
     }
+
+    public void RepairEquipment(string equipmentId)
+    {
+    queue.Commands.Enqueue(session => session.RepairEquipment(1, equipmentId));
+    }
     
 }

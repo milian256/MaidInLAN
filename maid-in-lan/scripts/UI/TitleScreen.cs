@@ -10,6 +10,7 @@ public partial class TitleScreen : Control
 {
     private const string MainScene = "res://scenes/main/Main.tscn";
     private HubConnection _connection;
+    private CafeState _serverState;
 
     public override void _Ready()
     {
@@ -44,8 +45,7 @@ public partial class TitleScreen : Control
 
     _connection.On<string>("EventRaised", text => GD.Print("[server] " + text));
 
-    _connection.On<CafeState>("Snapshot", state =>
-        GD.Print($"Money: ${state.Money}  Customers: {state.Customers.Count}  Time left: {state.ShiftTimeLeft:0}s"));
+    _connection.On<CafeState>("Snapshot", state => _serverState = state);
 
     await _connection.StartAsync();
     GD.Print("Connected to the server!");
@@ -54,6 +54,10 @@ public partial class TitleScreen : Control
     private void StartGame(SaveData save)
     {
         GameManager.SaveToLoad = save;
+        if (_serverState != null)
+        {
+            GameManager.ServerSession = new ServerCafeSession(_connection, _serverState);
+        }
         GetTree().ChangeSceneToFile(MainScene);
     }
 }
