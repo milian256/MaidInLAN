@@ -1,0 +1,31 @@
+using MaidInLAN.Core;
+
+public class CafeService : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // Make six PCs: pc1, pc2, ... pc6
+        var slots = new List<SlotInfo>();
+        for (int i = 1; i <= 6; i++)
+        {
+            slots.Add(new SlotInfo($"pc{i}", $"PC {i}", SlotKind.PcStation));
+        }
+
+        // Create the café
+        var session = new LocalCafeSession(slots);
+
+        // BLANK 1: whenever something happens, print its message
+        session.EventRaised += e => Console.WriteLine(e.Message);
+
+        // BLANK 2: open the doors
+        session.StartShift();
+
+        // Tick 30 times per second, until you press Ctrl+C
+        var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30));
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            // BLANK 3: move the café forward by one tick (1/30 of a second)
+            session.Update(1.0 / 30);
+        }
+    }
+}

@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/server/">
+    <Project Path="server/MaidInLAN.Server/MaidInLAN.Server.csproj" />
+  </Folder>
   <Folder Name="/shared/">
     <Project Path="shared/MaidInLAN.Shared/MaidInLAN.Shared.csproj" />
   </Folder>
