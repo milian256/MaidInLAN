@@ -415,14 +415,14 @@ public class LocalCafeSession : ICafeSession
     public void BuyPc(string slotId, int playerId)
     {
         var slot = State.GetSlot(slotId);
-        if (!CanBuild(slot, SlotKind.PcStation)) return;
+        if (!CanBuild(slot, SlotKind.PcStation, playerId)) return;
         if (slot.Level > 0)
         {
             Reject(playerId, "There is already a PC here.");
             return;
         }
         int builtPcs = State.Slots.Count(s => s.Kind == SlotKind.PcStation && s.Level > 0);
-        if (!TryPay(BuildCatalog.NewPcCost(builtPcs))) return;
+        if (!TryPay(BuildCatalog.NewPcCost(builtPcs), playerId)) return;
 
         slot.Level = 1;
         AddComputer(slot);
@@ -432,13 +432,13 @@ public class LocalCafeSession : ICafeSession
     public void UpgradeSlot(string slotId, int playerId)
     {
         var slot = State.GetSlot(slotId);
-        if (!CanBuild(slot, null)) return;
+        if (!CanBuild(slot, null, playerId)) return;
         if (slot.Kind == SlotKind.Decor || slot.Level < 1 || slot.Level >= BuildCatalog.MaxLevel)
         {
             Reject(playerId, "This can't be upgraded any further.");
             return;
         }
-        if (!TryPay(BuildCatalog.UpgradeCost(slot.Kind, slot.Level))) return;
+        if (!TryPay(BuildCatalog.UpgradeCost(slot.Kind, slot.Level), playerId)) return;
 
         slot.Level++;
         Raise(new CafeEvent(CafeEventType.Built, $"{slot.DisplayName} upgraded to level {slot.Level}!", slot.Id));
@@ -447,38 +447,38 @@ public class LocalCafeSession : ICafeSession
     public void BuyDecor(string slotId, DecorItem item, int playerId)
     {
         var slot = State.GetSlot(slotId);
-        if (!CanBuild(slot, SlotKind.Decor)) return;
+        if (!CanBuild(slot, SlotKind.Decor, playerId)) return;
         if (item == DecorItem.None || slot.Decor == item)
         {
             Reject(playerId, "That is already there.");
             return;
         }
-        if (!TryPay(BuildCatalog.Decor[item].Cost)) return;
+        if (!TryPay(BuildCatalog.Decor[item].Cost, playerId)) return;
 
         slot.Decor = item; // replaces whatever stood there before (no refund)
         Raise(new CafeEvent(CafeEventType.Built, $"{BuildCatalog.Decor[item].Name} placed in {slot.DisplayName}.", slot.Id));
     }
 
-    private bool CanBuild(SlotState slot, SlotKind? requiredKind)
+    private bool CanBuild(SlotState slot, SlotKind? requiredKind, int playerId)
     {
         if (IsRunning())
         {
-            Reject(1, "Building is only possible between days.");
+            Reject(playerId, "Building is only possible between days.");
             return false;
         }
         if (slot == null || (requiredKind != null && slot.Kind != requiredKind))
         {
-            Reject(1, "You can't build that here.");
+            Reject(playerId, "You can't build that here.");
             return false;
         }
         return true;
     }
 
-    private bool TryPay(int cost)
+    private bool TryPay(int cost, int playerId)
     {
         if (State.Money < cost)
         {
-            Reject(1, $"Not enough money (${cost} needed).");
+            Reject(playerId, $"Not enough money (${cost} needed).");
             return false;
         }
         State.Money -= cost;

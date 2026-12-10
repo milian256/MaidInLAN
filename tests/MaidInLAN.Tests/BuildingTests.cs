@@ -25,4 +25,22 @@ public class BuildingTests
         Assert.Equal(50, session.State.Money);
         Assert.Contains(events, e => e.Type == CafeEventType.ActionRejected);
     }
+
+    [Fact]
+    public void BuyPc_RejectionGoesToThePlayerWhoAsked()
+    {
+        // Arrange: the same café, again with too little money.
+        var slots = new List<SlotInfo> { new("pc1", "PC 1", SlotKind.PcStation, StartLevel: 0) };
+        var session = new LocalCafeSession(slots, seed: 1);
+        session.State.Money = 50;
+
+        var events = new List<CafeEvent>();
+        session.EventRaised += e => events.Add(e);
+
+        // Act: this time player 2 tries to buy.
+        session.BuyPc("pc1", playerId: 2);
+
+        // Assert: the "not enough money" message is for player 2, not player 1.
+        Assert.Contains(events, e => e.Type == CafeEventType.ActionRejected && e.PlayerId == 2);
+    }
 }
