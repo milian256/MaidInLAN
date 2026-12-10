@@ -13,8 +13,8 @@ public readonly record struct InteractionPrompt(string Text, bool Enabled = true
 /// </summary>
 public interface IInteractable
 {
-    /// <summary>Return null when there is nothing to do right now.</summary>
-    InteractionPrompt? GetPrompt(Player player);
+	/// <summary>Return null when there is nothing to do right now.</summary>
+	InteractionPrompt? GetPrompt(Player player);
 
-    void Interact(Player player);
+	void Interact(Player player);
 }

@@ -2,4 +2,7 @@
   <Folder Name="/shared/">
     <Project Path="shared/MaidInLAN.Shared/MaidInLAN.Shared.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MaidInLAN.Tests/MaidInLAN.Tests.csproj" />
+  </Folder>
 </Solution>
