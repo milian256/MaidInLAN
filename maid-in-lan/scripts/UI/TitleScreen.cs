@@ -1,4 +1,5 @@
 using Godot;
+using Microsoft.AspNetCore.SignalR.Client;
 using MaidInLAN.Audio;
 using MaidInLAN.Core;
 using MaidInLAN.Game;
@@ -8,9 +9,11 @@ namespace MaidInLAN.UI;
 public partial class TitleScreen : Control
 {
     private const string MainScene = "res://scenes/main/Main.tscn";
+    private HubConnection _connection;
 
     public override void _Ready()
     {
+        ConnectToServer();
         var continueButton = GetNode<Button>("%ContinueButton");
         var newGameButton = GetNode<Button>("%StartButton");
         GetNode<Button>("%QuitButton").Pressed += () => GetTree().Quit();
@@ -31,6 +34,18 @@ public partial class TitleScreen : Control
             newGameButton.GrabFocus();
         }
         newGameButton.Pressed += () => StartGame(null);
+    }
+
+    private async void ConnectToServer()
+    {
+    _connection = new HubConnectionBuilder()
+        .WithUrl("http://localhost:5009/cafe")
+        .Build();
+
+    _connection.On<string>("EventRaised", text => GD.Print("[server] " + text));
+
+    await _connection.StartAsync();
+    GD.Print("Connected to the server!");
     }
 
     private void StartGame(SaveData save)

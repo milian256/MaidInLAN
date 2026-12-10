@@ -9,4 +9,7 @@
   <ItemGroup>
   <ProjectReference Include="..\shared\MaidInLAN.Shared\MaidInLAN.Shared.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.*" />
+  </ItemGroup>
 </Project>
