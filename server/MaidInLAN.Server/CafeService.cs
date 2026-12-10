@@ -1,6 +1,7 @@
 using MaidInLAN.Core;
+using Microsoft.AspNetCore.SignalR;
 
-public class CafeService : BackgroundService
+public class CafeService(IHubContext<CafeHub> hub) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -15,8 +16,12 @@ public class CafeService : BackgroundService
         var session = new LocalCafeSession(slots);
 
         // BLANK 1: whenever something happens, print its message
-        session.EventRaised += e => Console.WriteLine(e.Message);
-
+        session.EventRaised += e =>
+        {
+            Console.WriteLine(e.Message);
+            hub.Clients.All.SendAsync("EventRaised", e.Message); // send to every connected program
+        };
+        
         // BLANK 2: open the doors
         session.StartShift();
 
