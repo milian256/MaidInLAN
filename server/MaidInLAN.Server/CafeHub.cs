@@ -7,5 +7,15 @@ public class CafeHub(CommandQueue queue) : Hub
     {
         queue.Commands.Enqueue(session => session.TakeOrder(1, customerId));
     }
+
+    public void PickUpOrder()
+    {
+    queue.Commands.Enqueue(session => session.PickUpOrder(1));
+    }
+
+    public void ServeOrder(int customerId)
+    {
+    queue.Commands.Enqueue(session => session.ServeOrder(1, customerId));
+    }
     
 }

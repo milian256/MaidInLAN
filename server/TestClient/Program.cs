@@ -13,9 +13,11 @@ Console.WriteLine("Connected! Type a customer number and press Enter to take the
 
 while (true)
 {
-    var text = Console.ReadLine();
-    if (int.TryParse(text, out var customerId))
-    {
-        await connection.InvokeAsync("TakeOrder", customerId);
-    }
+    var words = (Console.ReadLine() ?? "").Split(' ');   // "take 1" becomes "take" and "1"
+    int number = 0;
+    if (words.Length > 1) int.TryParse(words[1], out number);
+
+    if (words[0] == "take") await connection.InvokeAsync("TakeOrder", number);
+    if (words[0] == "pickup") await connection.InvokeAsync("PickUpOrder");
+    if (words[0] == "serve") await connection.InvokeAsync("ServeOrder", number);
 }
