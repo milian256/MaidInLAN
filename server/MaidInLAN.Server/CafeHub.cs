@@ -1,60 +1,83 @@
 using MaidInLAN.Core;
 using Microsoft.AspNetCore.SignalR;
 
-public class CafeHub(CommandQueue queue) : Hub
+public class CafeHub(RoomManager rooms) : Hub
 {
-    private static int _lastPlayerId = 0;
+    // The room and player number of whoever is calling right now (null = not in a room yet)
+    private CafeRoom? Room => Context.Items.TryGetValue("room", out var room) ? (CafeRoom?)room : null;
+    private int PlayerId => Context.Items.TryGetValue("playerId", out var id) ? (int)id! : 0;
 
-    // The player number belonging to whoever is calling right now
-    private int PlayerId => Context.Items.TryGetValue("playerId", out var id) ? (int)id! : 1;
+    // ---- Kahoot style: host a new café, or join one with its code ----
 
-    // A game calls this once, and gets its own player number back
-    public int Join()
+    public async Task<JoinResult> CreateRoom()
     {
-        int id = Interlocked.Increment(ref _lastPlayerId);
-        Context.Items["playerId"] = id;
-        queue.Commands.Enqueue(session => ((LocalCafeSession)session).AddPlayer(id));
-        return id;
+        if (Room != null) return JoinResult.Fail("You are already in a café.");
+
+        var room = rooms.Create(DateTime.UtcNow);
+        if (room == null) return JoinResult.Fail("The server is full right now. Try again in a few minutes.");
+
+        return await Enter(room);
+    }
+
+    public async Task<JoinResult> JoinRoom(string code)
+    {
+        if (Room != null) return JoinResult.Fail("You are already in a café.");
+
+        var room = rooms.Find(code);
+        if (room == null) return JoinResult.Fail("There is no café with that code.");
+
+        return await Enter(room);
+    }
+
+    private async Task<JoinResult> Enter(CafeRoom room)
+    {
+        var result = room.TryAddPlayer(Context.ConnectionId);
+        if (!result.Ok) return result;
+
+        Context.Items["room"] = room;
+        Context.Items["playerId"] = result.PlayerId;
+        // A group = everybody in this room. Snapshots and events go to the group, not to everyone.
+        await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
+        return result;
     }
 
     // Runs automatically when someone closes their game
     public override Task OnDisconnectedAsync(Exception? exception)
     {
-        if (Context.Items.ContainsKey("playerId"))
-        {
-            int me = PlayerId;
-            queue.Commands.Enqueue(session => ((LocalCafeSession)session).RemovePlayer(me));
-        }
+        Room?.RemovePlayer(Context.ConnectionId, DateTime.UtcNow);
         return base.OnDisconnectedAsync(exception);
     }
 
-    public void TakeOrder(int customerId)
+    // ---- Commands. Only enqueue; the player number comes from the connection, never from the message. ----
+
+    private void Do(Action<ICafeSession, int> command)
     {
-        int me = PlayerId;
-        queue.Commands.Enqueue(session => session.TakeOrder(me, customerId));
+        var room = Room;
+        if (room == null) return;
+        int me = PlayerId; // read now: the hub object is gone when the command runs
+        room.Enqueue(session => command(session, me));
     }
 
-    public void PickUpOrder()
-    {
-        int me = PlayerId;
-        queue.Commands.Enqueue(session => session.PickUpOrder(me));
-    }
+    public void TakeOrder(int customerId) => Do((s, me) => s.TakeOrder(me, customerId));
+    public void PickUpOrder() => Do((s, me) => s.PickUpOrder(me));
+    public void ServeOrder(int customerId) => Do((s, me) => s.ServeOrder(me, customerId));
+    public void RepairEquipment(string equipmentId) => Do((s, me) => s.RepairEquipment(me, equipmentId));
+    public void ReportPosition(float x, float y) => Do((s, me) => s.ReportPosition(me, new Point2(x, y)));
 
-    public void ServeOrder(int customerId)
-    {
-        int me = PlayerId;
-        queue.Commands.Enqueue(session => session.ServeOrder(me, customerId));
-    }
+    public void SpendSkillPoint(Skill skill) => Do((s, me) => s.SpendSkillPoint(me, skill));
+    public void HireStaff(int candidateId) => Do((s, me) => s.HireStaff(candidateId, me));
+    public void FireStaff(int staffId) => Do((s, me) => s.FireStaff(staffId, me));
+    public void BuyPc(string slotId) => Do((s, me) => s.BuyPc(slotId, me));
+    public void UpgradeSlot(string slotId) => Do((s, me) => s.UpgradeSlot(slotId, me));
+    public void BuyDecor(string slotId, DecorItem item) => Do((s, me) => s.BuyDecor(slotId, item, me));
 
-    public void RepairEquipment(string equipmentId)
+    // For now the first player who presses "Next shift" starts the day (everyone-ready comes in M4).
+    public void SetReady(bool ready)
     {
-        int me = PlayerId;
-        queue.Commands.Enqueue(session => session.RepairEquipment(me, equipmentId));
-    }
-
-    public void ReportPosition(float x, float y)
-    {
-        int me = PlayerId;
-        queue.Commands.Enqueue(session => session.ReportPosition(me, new Point2(x, y)));
+        if (!ready) return;
+        Do((s, me) =>
+        {
+            if (s.State.Phase == ShiftPhase.Ended) s.StartShift();
+        });
     }
 }
