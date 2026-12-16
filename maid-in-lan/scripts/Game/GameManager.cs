@@ -41,11 +41,16 @@ public partial class GameManager : Node
 	/// <summary>Forwarded session events. Subscribe in _Ready - it exists before the session is created.</summary>
 	public event Action<CafeEvent> CafeEventRaised;
 
+	/// <summary>Multiplayer only: the connection to the server is gone. The text says why.</summary>
+	public event Action<string> ConnectionLost;
+
 	public override void _EnterTree() => Instance = this;
 
 	public override void _ExitTree()
 	{
 		if (Instance == this) Instance = null;
+		// Leaving the game (e.g. back to the title screen) also leaves the server.
+		(Session as ServerCafeSession)?.Leave();
 	}
 
 	public override void _Ready()
@@ -66,6 +71,7 @@ public partial class GameManager : Node
 		{
 			LocalPlayerId = server.MyPlayerId;
 			_cafe.GetNode<Player>("Entities/Player").PlayerId = server.MyPlayerId;
+			server.ConnectionLost += reason => ConnectionLost?.Invoke(reason);
 		}
 		SaveToLoad = null;
 		RefreshLayout();
@@ -76,7 +82,8 @@ public partial class GameManager : Node
 			if (e.Type == CafeEventType.ShiftEnded) SaveProgress();
 			CafeEventRaised?.Invoke(e);
 		};
-		Session.StartShift();
+		// Alone we open the café ourselves. On a server the day is already running (the server decides).
+		if (LocalSession != null) Session.StartShift();
 	}
 
 	public override void _Process(double delta) => Session?.Update(delta);

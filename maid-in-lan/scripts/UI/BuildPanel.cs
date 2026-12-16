@@ -30,6 +30,21 @@ public partial class BuildPanel : Control
             Closed?.Invoke();
         };
         Visible = false;
+        if (GameManager.Instance != null) GameManager.Instance.CafeEventRaised += OnCafeEvent;
+    }
+
+    public override void _ExitTree()
+    {
+        if (GameManager.Instance != null) GameManager.Instance.CafeEventRaised -= OnCafeEvent;
+    }
+
+    /// <summary>
+    /// Redraw when something was bought, hired or fired: with a server the answer to our button
+    /// arrives a moment later, and another player may have changed things too.
+    /// </summary>
+    private void OnCafeEvent(CafeEvent e)
+    {
+        if (Visible && e.Type is CafeEventType.Built or CafeEventType.StaffHired or CafeEventType.StaffFired) Refresh();
     }
 
     public void Open()

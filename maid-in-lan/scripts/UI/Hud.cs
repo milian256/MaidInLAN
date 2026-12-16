@@ -125,12 +125,20 @@ public partial class Hud : CanvasLayer
         _pause.Visible = false;
         _toastPanel.Visible = false;
 
-        if (GameManager.Instance != null) GameManager.Instance.CafeEventRaised += OnCafeEvent;
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.CafeEventRaised += OnCafeEvent;
+            GameManager.Instance.ConnectionLost += OnConnectionLost;
+        }
     }
 
     public override void _ExitTree()
     {
-        if (GameManager.Instance != null) GameManager.Instance.CafeEventRaised -= OnCafeEvent;
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.CafeEventRaised -= OnCafeEvent;
+            GameManager.Instance.ConnectionLost -= OnConnectionLost;
+        }
         // Leaving the game from the pause menu must not keep the music muffled on the title screen.
         AudioManager.Instance?.SetMusicMuffled(false);
     }
@@ -174,6 +182,25 @@ public partial class Hud : CanvasLayer
                 GetNode<Button>("%NextShiftButton").GrabFocus();
             }
         }
+        // With a server, a spent skill point only shows up in a later snapshot, so keep the buttons current.
+        if (_summary.Visible) RefreshSkills(me);
+    }
+
+    /// <summary>Multiplayer: the server is gone. Nothing can continue, so offer the way back to the title screen.</summary>
+    private void OnConnectionLost(string reason)
+    {
+        SetPaused(false);
+        var dialog = new AcceptDialog
+        {
+            Title = "Connection lost",
+            DialogText = $"The connection to the server was lost.\n{reason}",
+            OkButtonText = "Back to title",
+            ProcessMode = ProcessModeEnum.Always,
+        };
+        dialog.Confirmed += () => GameManager.Instance?.GoToTitle();
+        dialog.Canceled += () => GameManager.Instance?.GoToTitle(); // closing the window counts too
+        AddChild(dialog);
+        dialog.PopupCentered();
     }
 
     // ------------------------------------------------------------------ top bar & right column
