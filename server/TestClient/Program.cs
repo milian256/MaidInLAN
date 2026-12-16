@@ -1,23 +1,37 @@
-﻿using Microsoft.AspNetCore.SignalR.Client;
+using MaidInLAN.Core;
+using Microsoft.AspNetCore.SignalR.Client;
 
-var connection = new HubConnectionBuilder()
-    .WithUrl("http://localhost:5009/cafe")
-    .Build();
+// Usage:  dotnet run -- [server url] create
+//         dotnet run -- [server url] join ABCD
+string url = args.Length > 0 && args[0].StartsWith("http") ? args[0] : "http://localhost:5009/cafe";
+string[] rest = args.Where(a => !a.StartsWith("http")).ToArray();
 
-
-// When the server sends "EventRaised", print the text
-connection.On<string>("EventRaised", text => Console.WriteLine(text));
+var connection = new HubConnectionBuilder().WithUrl(url).Build();
+connection.On<CafeEvent>("Event", e => Console.WriteLine($"{e.Message} (customer {e.CustomerId})"));
 
 await connection.StartAsync();
-Console.WriteLine("Connected! Type a customer number and press Enter to take their order.");
+
+var result = rest.Length > 1 && rest[0] == "join"
+    ? await connection.InvokeAsync<JoinResult>("JoinRoom", rest[1])
+    : await connection.InvokeAsync<JoinResult>("CreateRoom");
+
+if (!result.Ok)
+{
+    Console.WriteLine("Could not enter: " + result.Error);
+    return;
+}
+Console.WriteLine($"In café {result.Code} as player {result.PlayerId}. Commands: take N, pickup, serve N, ready");
 
 while (true)
 {
-    var words = (Console.ReadLine() ?? "").Split(' ');   // "take 1" becomes "take" and "1"
+    string? line = Console.ReadLine();
+    if (line == null) break; // input closed
+    var words = line.Split(' ');
     int number = 0;
     if (words.Length > 1) int.TryParse(words[1], out number);
 
     if (words[0] == "take") await connection.InvokeAsync("TakeOrder", number);
     if (words[0] == "pickup") await connection.InvokeAsync("PickUpOrder");
     if (words[0] == "serve") await connection.InvokeAsync("ServeOrder", number);
+    if (words[0] == "ready") await connection.InvokeAsync("SetReady", true);
 }

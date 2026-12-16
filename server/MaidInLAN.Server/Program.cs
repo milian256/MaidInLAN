@@ -1,10 +1,10 @@
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSignalR();
-builder.Services.AddSingleton<CommandQueue>();
-builder.Services.AddHostedService<CafeService>();
+builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddHostedService<RoomService>();
 var app = builder.Build();
 
 app.MapGet("/", () => "Hello World!");
-app.MapHub<CafeHub>("/cafe");  
+app.MapHub<CafeHub>("/cafe");
 
 app.Run();
