@@ -13,14 +13,17 @@ namespace MaidInLAN.UI;
 public partial class TitleScreen : Control
 {
     private const string MainScene = "res://scenes/main/Main.tscn";
-    private const string SettingsPath = "user://settings.cfg";
-    private const string DefaultAddress = "localhost:5009";
+    // The online café, hosted on our server. Players can not change it in the game.
+    // Developers can test against a local server by starting Godot with the environment variable
+    //   MAID_SERVER=localhost:5009
+    private const string ServerAddress = "https://maid.178-104-127-98.sslip.io";
     private static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(10);
 
     private Button _continueButton;
     private Button _newGameButton;
+    private Button _hostButton;
     private Button _joinButton;
-    private LineEdit _addressEdit;
+    private LineEdit _codeEdit;
     private Label _joinStatus;
     private bool _joining;
 
@@ -28,8 +31,9 @@ public partial class TitleScreen : Control
     {
         _continueButton = GetNode<Button>("%ContinueButton");
         _newGameButton = GetNode<Button>("%StartButton");
+        _hostButton = GetNode<Button>("%HostButton");
         _joinButton = GetNode<Button>("%JoinButton");
-        _addressEdit = GetNode<LineEdit>("%AddressEdit");
+        _codeEdit = GetNode<LineEdit>("%CodeEdit");
         _joinStatus = GetNode<Label>("%JoinStatus");
         GetNode<Button>("%QuitButton").Pressed += () => GetTree().Quit();
         VolumeSliders.AddTo(GetNode<Container>("Center/VBox"), before: GetNode("Center/VBox/Note"));
@@ -50,9 +54,15 @@ public partial class TitleScreen : Control
         }
         _newGameButton.Pressed += () => StartLocalGame(null);
 
-        _addressEdit.Text = LoadAddress();
-        _joinButton.Pressed += JoinServer;
-        _addressEdit.TextSubmitted += _ => JoinServer(); // Enter in the field = Join
+        _hostButton.Pressed += () => EnterOnlineCafe(host: true);
+        _joinButton.Pressed += () => EnterOnlineCafe(host: false);
+        _codeEdit.TextSubmitted += _ => EnterOnlineCafe(host: false); // Enter in the field = Join
+        _codeEdit.TextChanged += text => // codes are capitals; the cursor stays where it is
+        {
+            int caret = _codeEdit.CaretColumn;
+            _codeEdit.Text = text.ToUpperInvariant();
+            _codeEdit.CaretColumn = caret;
+        };
     }
 
     /// <summary>Single player: the café is simulated on this PC, as before.</summary>
@@ -63,29 +73,24 @@ public partial class TitleScreen : Control
     }
 
     /// <summary>
-    /// Multiplayer: connect, ask the server for a player id, wait for the first snapshot,
-    /// then start the game with a ServerCafeSession.
+    /// Multiplayer, Kahoot style. Host = open a new café and get a code. Join = enter a friend's code.
+    /// Connects, asks the server, waits for the first snapshot, then starts the game with a ServerCafeSession.
     /// </summary>
-    private async void JoinServer()
+    private async void EnterOnlineCafe(bool host)
     {
         if (_joining) return;
 
-        string address = _addressEdit.Text.Trim();
-        if (address == "") address = DefaultAddress;
-
-        Uri url;
-        try
+        string code = _codeEdit.Text.Trim().ToUpperInvariant();
+        if (!host && code.Length != 4)
         {
-            url = HubUrl(address);
-        }
-        catch (UriFormatException)
-        {
-            ShowStatus($"\"{address}\" is not a valid server address.", error: true);
+            ShowStatus("Enter the 4-letter code of the café you want to join.", error: true);
             return;
         }
 
+        Uri url = HubUrl(OS.GetEnvironment("MAID_SERVER") is { Length: > 0 } custom ? custom : ServerAddress);
+
         SetJoining(true);
-        ShowStatus($"Connecting to {url.Authority}…", error: false);
+        ShowStatus(host ? "Opening a café…" : $"Joining {code}…", error: false);
 
         HubConnection connection = new HubConnectionBuilder().WithUrl(url).Build();
 
@@ -93,29 +98,38 @@ public partial class TitleScreen : Control
         // the await below continues on Godot's main thread.
         var firstSnapshot = new TaskCompletionSource<CafeState>(TaskCreationOptions.RunContinuationsAsynchronously);
         IDisposable snapshotHandler = connection.On<CafeState>("Snapshot", state => firstSnapshot.TrySetResult(state));
-        connection.On<string>("EventRaised", text => GD.Print("[server] " + text));
 
         using var timeout = new CancellationTokenSource(JoinTimeout);
         try
         {
             await connection.StartAsync(timeout.Token);
-            int myPlayerId = await connection.InvokeAsync<int>("Join", timeout.Token);
+            JoinResult result = host
+                ? await connection.InvokeAsync<JoinResult>("CreateRoom", timeout.Token)
+                : await connection.InvokeAsync<JoinResult>("JoinRoom", code, timeout.Token);
 
-            ShowStatus("Joined! Loading the café…", error: false);
+            if (!result.Ok)
+            {
+                await connection.DisposeAsync();
+                if (!IsInsideTree()) return;
+                ShowStatus(result.Error, error: true);
+                SetJoining(false);
+                return;
+            }
+
+            ShowStatus($"Café {result.Code}! Loading…", error: false);
             CafeState state = await firstSnapshot.Task.WaitAsync(timeout.Token);
 
             // From now on ServerCafeSession listens for snapshots itself.
             snapshotHandler.Dispose();
-            SaveAddress(address);
             GameManager.SaveToLoad = null;
-            GameManager.ServerSession = new ServerCafeSession(connection, state, myPlayerId);
+            GameManager.ServerSession = new ServerCafeSession(connection, state, result.PlayerId, result.Code);
             GetTree().ChangeSceneToFile(MainScene);
         }
         catch (Exception e)
         {
             await connection.DisposeAsync();
             if (!IsInsideTree()) return; // the title screen is gone already
-            ShowStatus(ErrorMessage(e, url), error: true);
+            ShowStatus(ErrorMessage(e), error: true);
             SetJoining(false);
         }
     }
@@ -129,18 +143,19 @@ public partial class TitleScreen : Control
         return builder.Uri;
     }
 
-    private static string ErrorMessage(Exception e, Uri url) => e switch
+    private static string ErrorMessage(Exception e) => e switch
     {
-        OperationCanceledException => $"{url.Authority} did not answer in time. Is the server running?",
-        HttpRequestException => $"Could not reach {url.Authority}. Check the address and that the server is running.",
+        OperationCanceledException => "The server did not answer in time. Is it running?",
+        HttpRequestException => "Could not reach the server. Check your internet connection.",
         _ => $"Could not join: {e.Message}",
     };
 
     private void SetJoining(bool joining)
     {
         _joining = joining;
+        _hostButton.Disabled = joining;
         _joinButton.Disabled = joining;
-        _addressEdit.Editable = !joining;
+        _codeEdit.Editable = !joining;
         _continueButton.Disabled = joining;
         _newGameButton.Disabled = joining;
     }
@@ -150,20 +165,5 @@ public partial class TitleScreen : Control
         _joinStatus.Visible = true;
         _joinStatus.Text = text;
         _joinStatus.Modulate = error ? new Color(1f, 0.45f, 0.45f) : Colors.White;
-    }
-
-    private static string LoadAddress()
-    {
-        var config = new ConfigFile();
-        config.Load(SettingsPath);
-        return (string)config.GetValue("network", "address", DefaultAddress);
-    }
-
-    private static void SaveAddress(string address)
-    {
-        var config = new ConfigFile();
-        config.Load(SettingsPath); // keep the audio settings in the same file
-        config.SetValue("network", "address", address);
-        config.Save(SettingsPath);
     }
 }

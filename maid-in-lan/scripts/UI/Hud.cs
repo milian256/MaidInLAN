@@ -19,6 +19,7 @@ public partial class Hud : CanvasLayer
     private const float ToastSeconds = 3f;
 
     // Top bar
+    private Label _roomCode;
     private Label _money, _prestige, _satisfactionLabel, _clock, _network, _pcs;
     private ProgressBar _prestigeBar, _satisfaction;
     private TextureRect _networkIcon;
@@ -58,6 +59,7 @@ public partial class Hud : CanvasLayer
         _clock = GetNode<Label>("%Clock");
         _network = GetNode<Label>("%Network");
         _networkIcon = GetNode<TextureRect>("%NetworkIcon");
+        _roomCode = GetNode<Label>("%RoomCode");
         _pcs = GetNode<Label>("%Pcs");
         _requestsPanel = GetNode<Control>("%RequestsPanel");
         _requestList = GetNode<VBoxContainer>("%RequestList");
@@ -215,6 +217,13 @@ public partial class Hud : CanvasLayer
         _satisfaction.Value = state.Satisfaction;
         _satisfactionLabel.Text = $"{Mathf.RoundToInt(state.Satisfaction)}%";
         _clock.Text = GameClock.Format(state, rules);
+
+        // Online: show the café's code so friends can join
+        if (GameManager.Instance?.Session is ServerCafeSession online)
+        {
+            _roomCode.Visible = true;
+            _roomCode.Text = $"Code: {online.RoomCode}";
+        }
 
         bool down = state.IsNetworkDown;
         _network.Text = down ? "DOWN" : "OK";

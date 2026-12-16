@@ -74,20 +74,29 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "New game"
 
+[node name="HostButton" type="Button" parent="Center/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Host online café"
+
 [node name="JoinRow" type="HBoxContainer" parent="Center/VBox"]
 layout_mode = 2
 size_flags_horizontal = 4
 
-[node name="AddressEdit" type="LineEdit" parent="Center/VBox/JoinRow"]
+[node name="CodeEdit" type="LineEdit" parent="Center/VBox/JoinRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 0)
+custom_minimum_size = Vector2(90, 0)
 layout_mode = 2
-placeholder_text = "Server address, e.g. 192.168.0.5:5009"
+placeholder_text = "CODE"
+max_length = 4
+alignment = 1
 
 [node name="JoinButton" type="Button" parent="Center/VBox/JoinRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Join server"
+text = "Join with code"
 
 [node name="JoinStatus" type="Label" parent="Center/VBox"]
 unique_name_in_owner = true
@@ -106,5 +115,5 @@ text = "Quit"
 modulate = Color(1, 1, 1, 0.55)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "WASD walk  ·  Shift sprint  ·  E interact  ·  hold E repair  ·  Esc pause\nNew game / Continue play alone  ·  Join server plays in a shared café"
+text = "WASD walk  ·  Shift sprint  ·  E interact  ·  hold E repair  ·  Esc pause\nNew game / Continue play alone  ·  Host or join an online café with a 4-letter code"
 horizontal_alignment = 1

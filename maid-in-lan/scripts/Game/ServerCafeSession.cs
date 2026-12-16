@@ -30,6 +30,8 @@ public class ServerCafeSession : ICafeSession
     private bool _left;
 
     public int MyPlayerId { get; }
+    /// <summary>The 4-letter code of the café we are in (shown in the HUD so friends can join).</summary>
+    public string RoomCode { get; }
     public bool IsConnected { get; private set; } = true;
 
     public CafeState State { get; private set; }
@@ -38,9 +40,10 @@ public class ServerCafeSession : ICafeSession
     /// <summary>Raised once (on the main thread) when the connection to the server is gone. The text says why.</summary>
     public event Action<string> ConnectionLost;
 
-    public ServerCafeSession(HubConnection connection, CafeState firstState, int myPlayerId)
+    public ServerCafeSession(HubConnection connection, CafeState firstState, int myPlayerId, string roomCode)
     {
         MyPlayerId = myPlayerId;
+        RoomCode = roomCode;
         _connection = connection;
         State = firstState;
 
