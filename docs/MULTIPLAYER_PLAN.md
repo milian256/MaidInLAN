@@ -39,12 +39,37 @@ The existing code already helps a lot:
 - Commands return nothing; the game reacts when the state changes. That is exactly how network code
   works, so the screens and views barely need to change.
 
+### Rooms and join codes
+
+Decided together (December 2026):
+
+| Question | Decision |
+|---|---|
+| Code format | Random **4 letters**, with confusing characters left out (no `O`/`0`, `I`/`1`) |
+| Empty café | Closes a few minutes **after the last player leaves**, so a crashed game can come back |
+| Who may create a café | **Anyone, but limited:** a small maximum number of cafés on the server and of players per café (suggested 5 and 4). A host password is *not* used for now; add one if strangers ever abuse it. |
+| Joining | Only needs the code. Unknown codes are refused. |
+
+What changes in the code:
+
+| Part | Today | With rooms |
+|---|---|---|
+| Café | One, made at startup | One per room, made on demand |
+| Tick loop and command mailbox | One of each | One per room |
+| Snapshots and events | Sent to every connection | Sent only to the connections in that room (SignalR groups) |
+| Hub | `Join()` | `CreateRoom()` returns the code, `JoinRoom(code)` returns your player number |
+| Title screen | Connects and plays at once | **Create café** and **Join with code** |
+
+Known weak spot: because anyone may create a café, a stranger who finds the address could use up the room slots.
+Cheap protections: unguessable address, small limits, rooms that close when empty, a limit per IP address.
+
 ### Decisions already taken
 
 | Question | Decision | Why |
 |---|---|---|
 | Who runs the rules? | One **authoritative server** (a console program). Clients only send commands and draw. | Nobody can cheat or get out of sync; the rules exist once. |
-| Where does it run? | A **rented VPS / cloud machine**, so you can play over the internet. One café per server. | Always on, reachable by both of you. |
+| Where does it run? | A **rented VPS / cloud machine** (the spare server managed through NeoRun, as a Docker container behind Caddy), so you can play over the internet. | Always on, reachable by both of you. |
+| One café or many? | **Many cafés ("rooms") per server, Kahoot-style:** the host creates a café and gets a random **4-letter code**; friends join by typing it. See [Rooms and join codes](#rooms-and-join-codes). | One server can host several groups, and the code is how people get in. |
 | Network library | **ASP.NET Core + SignalR** (WebSockets, messages as JSON). | Part of .NET, great documentation, typed messages, already matches `docs/ARCHITECTURE.md`. |
 | Walking | Each client moves its own character and **reports its position**. | It is a friendly co-op game; this feels instant and keeps the server simple. |
 | Starting a new day / building / hiring | **Everyone must press Ready** before the next shift starts. | Fair when several people are in the café. |
@@ -832,7 +857,8 @@ Settle these early; write the answers into this file.
 - **Last human disconnects during a shift:** pause forever, or end the shift after a grace period?
 - **Money and XP:** money belongs to the café (shared), XP to the player. Keep it like that?
 - **Debug keys on the server:** off in production; maybe admin commands behind the password.
-- **More than one café** per server? (Not planned.)
+- ~~More than one café per server?~~ Yes, as rooms with join codes (see the section near the top).
+- **Saving per room:** rooms close when empty, so progress is lost for now. Saving per code is a later step.
 
 ---
 
