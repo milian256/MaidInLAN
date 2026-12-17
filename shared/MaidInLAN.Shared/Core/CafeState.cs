@@ -17,7 +17,8 @@ public enum CustomerPhase
     Leaving,         // walking out
 }
 
-public enum OrderStatus { Preparing, Ready, Carried }
+/// <summary>NeedsHand: the machine is done, someone has to finish it by hand at the counter (MenuEntry.HandSeconds).</summary>
+public enum OrderStatus { Preparing, Ready, Carried, NeedsHand }
 
 public enum EquipmentKind { Computer, Network }
 
@@ -101,6 +102,13 @@ public class PlayerState
 
     /// <summary>Multiplayer: this player pressed "Next day" and waits for the others. Reset when a day starts.</summary>
     public bool IsReady { get; set; }
+
+    /// <summary>
+    /// Just served a maid-café speciality (MenuEntry.Moe) to this customer: while MoeTimeLeft runs,
+    /// the player can say "Moe moe kyun!" there for a bonus (see LocalCafeSession.MoeMoeKyun).
+    /// </summary>
+    public int? MoeCustomerId { get; set; }
+    public float MoeTimeLeft { get; set; }
 }
 
 public class EquipmentState

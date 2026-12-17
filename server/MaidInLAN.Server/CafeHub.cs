@@ -60,6 +60,8 @@ public class CafeHub(RoomManager rooms) : Hub
 
     public void TakeOrder(int customerId) => Do((s, me) => s.TakeOrder(me, customerId));
     public void PickUpOrder() => Do((s, me) => s.PickUpOrder(me));
+    public void FinishByHand() => Do((s, me) => s.FinishByHand(me));
+    public void MoeMoeKyun() => Do((s, me) => s.MoeMoeKyun(me));
     public void ServeOrder(int customerId) => Do((s, me) => s.ServeOrder(me, customerId));
     public void RepairEquipment(string equipmentId) => Do((s, me) => s.RepairEquipment(me, equipmentId));
     public void ReportPosition(float x, float y) => Do((s, me) => s.ReportPosition(me, new Point2(x, y)));

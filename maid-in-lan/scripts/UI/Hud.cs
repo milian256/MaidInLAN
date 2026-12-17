@@ -280,6 +280,7 @@ public partial class Hud : CanvasLayer
                 {
                     OrderStatus.Preparing => "...",
                     OrderStatus.Ready => "ready",
+                    OrderStatus.NeedsHand => "by hand!",
                     OrderStatus.Carried => "carried",
                     _ => "",
                 };

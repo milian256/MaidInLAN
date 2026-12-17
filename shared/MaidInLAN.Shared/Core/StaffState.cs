@@ -6,7 +6,7 @@ public enum StaffRole { Server, Technician }
 
 public enum StaffActivity { Idle, Walking, Working }
 
-public enum StaffTaskType { None, GoIdle, TakeOrder, PickUp, Deliver, Repair }
+public enum StaffTaskType { None, GoIdle, TakeOrder, PickUp, Deliver, Repair, HandStep }
 
 /// <summary>
 /// A hired AI employee (or a job candidate). Hired staff are also "actors": they have a PlayerState

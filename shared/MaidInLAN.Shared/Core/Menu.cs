@@ -17,8 +17,12 @@ public enum MenuItem
 /// <param name="RequiredPrestigeLevel">The café must reach this prestige level before customers order it.</param>
 /// <param name="Needs">Kitchen equipment the café must own before customers order it (null = none).</param>
 /// <param name="Alcoholic">Only ordered in the evening (from Menu.AlcoholFromHour on the café clock).</param>
+/// <param name="HandSeconds">After the machine, someone has to hold the interact key this long at the counter
+/// (e.g. drawing a ketchup heart). 0 = no hand step.</param>
+/// <param name="HandStep">What the hand step is called in the prompt, e.g. "Draw ketchup heart".</param>
+/// <param name="Moe">A maid-café speciality: a player who serves it can say "Moe moe kyun!" for a bonus.</param>
 public record MenuEntry(MenuItem Item, string Name, int Price, float PrepSeconds, int RequiredPrestigeLevel = 1,
-    KitchenItem? Needs = null, bool Alcoholic = false);
+    KitchenItem? Needs = null, bool Alcoholic = false, float HandSeconds = 0f, string HandStep = null, bool Moe = false);
 
 public static class Menu
 {
@@ -40,11 +44,14 @@ public static class Menu
         [MenuItem.Onigiri] = new(MenuItem.Onigiri, "Onigiri", 5, GrabAndGo, 2, KitchenItem.RiceCooker),
         [MenuItem.Beer] = new(MenuItem.Beer, "Beer", 6, GrabAndGo, 2, KitchenItem.DrinksFridge, Alcoholic: true),
         [MenuItem.LemonSour] = new(MenuItem.LemonSour, "Zero Lemon Sour", 7, GrabAndGo, 2, KitchenItem.DrinksFridge, Alcoholic: true),
-        [MenuItem.MelonSoda] = new(MenuItem.MelonSoda, "Melon cream soda", 6, 2f, 2, KitchenItem.DrinksFridge),
-        [MenuItem.HeartLatte] = new(MenuItem.HeartLatte, "Heart latte", 8, 5f, 3, KitchenItem.EspressoMachine),
-        [MenuItem.Omurice] = new(MenuItem.Omurice, "Omurice", 12, 8f, 3, KitchenItem.Stove),
-        [MenuItem.StrawberryCake] = new(MenuItem.StrawberryCake, "Strawberry cake", 9, GrabAndGo, 4, KitchenItem.DessertFridge),
-        [MenuItem.Parfait] = new(MenuItem.Parfait, "Parfait", 11, 3f, 4, KitchenItem.DessertFridge),
+        [MenuItem.MelonSoda] = new(MenuItem.MelonSoda, "Melon cream soda", 6, 2f, 2, KitchenItem.DrinksFridge, Moe: true),
+        [MenuItem.HeartLatte] = new(MenuItem.HeartLatte, "Heart latte", 8, 3f, 3, KitchenItem.EspressoMachine,
+            HandSeconds: 2f, HandStep: "Pour latte heart", Moe: true),
+        [MenuItem.Omurice] = new(MenuItem.Omurice, "Omurice", 12, 6f, 3, KitchenItem.Stove,
+            HandSeconds: 2f, HandStep: "Draw ketchup heart", Moe: true),
+        [MenuItem.StrawberryCake] = new(MenuItem.StrawberryCake, "Strawberry cake", 9, GrabAndGo, 4, KitchenItem.DessertFridge, Moe: true),
+        [MenuItem.Parfait] = new(MenuItem.Parfait, "Parfait", 11, GrabAndGo, 4, KitchenItem.DessertFridge,
+            HandSeconds: 3f, HandStep: "Layer the parfait", Moe: true),
     };
 
     public static string NameOf(MenuItem item) => Items[item].Name;

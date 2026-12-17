@@ -124,6 +124,8 @@ public class LocalCafeSession : ICafeSession
             p.Stamina = p.MaxStamina;
             p.IsSprinting = p.IsExhausted = false;
             p.IsReady = false;
+            p.MoeCustomerId = null;
+            p.MoeTimeLeft = 0;
         }
         foreach (var s in State.Staff)
         {
@@ -170,6 +172,7 @@ public class LocalCafeSession : ICafeSession
         }
 
         UpdateOrders(dt);
+        UpdateMoeWindows(dt);
         UpdateCustomers(dt);
         _staffAi.Update(dt);
         UpdateEquipment(dt);
@@ -371,10 +374,68 @@ public class LocalCafeSession : ICafeSession
         customer.PhaseTimeLeft = RandRange(_rules.PlayTimeMin, _rules.PlayTimeMax);
         customer.Patience = customer.PatienceMax = 0;
 
+        // Specialities served by a human (not by hired staff) open a short "Moe moe kyun!" window.
+        bool moe = Menu.Items[order.Item].Moe && State.GetStaff(playerId) == null;
+        player.MoeCustomerId = moe ? customer.Id : null;
+        player.MoeTimeLeft = moe ? _rules.MoeWindowSeconds : 0;
+
         Raise(new CafeEvent(CafeEventType.OrderServed,
             fast ? "Served fast - they loved it!" : $"Served {Menu.NameOf(order.Item)}.",
             customer.StationId, customer.Id, playerId, price + tip));
         GiveXp(playerId, ProgressionRules.XpServe + (fast ? ProgressionRules.XpFastServeBonus : 0));
+    }
+
+    public void FinishByHand(int playerId)
+    {
+        var player = State.GetPlayer(playerId);
+        if (!IsRunning() || player == null) return;
+        if (player.CarriedOrderId != null)
+        {
+            Reject(playerId, "Your hands are full!");
+            return;
+        }
+        var order = State.Orders.Where(o => o.Status == OrderStatus.NeedsHand).OrderBy(o => o.Id).FirstOrDefault();
+        if (order == null)
+        {
+            Reject(playerId, "Nothing to finish here.");
+            return;
+        }
+
+        order.Status = OrderStatus.Ready;
+        Raise(new CafeEvent(CafeEventType.OrderReady,
+            $"{Menu.NameOf(order.Item)} for {StationName(order.StationId)} is ready at the counter.",
+            order.StationId, order.CustomerId, playerId));
+        GiveXp(playerId, ProgressionRules.XpTakeOrder);
+    }
+
+    public void MoeMoeKyun(int playerId)
+    {
+        var player = State.GetPlayer(playerId);
+        var customer = player?.MoeCustomerId is int id ? State.GetCustomer(id) : null;
+        if (!IsRunning() || customer == null || player.MoeTimeLeft <= 0)
+        {
+            Reject(playerId, "Too late for moe moe kyun.");
+            return;
+        }
+
+        player.MoeCustomerId = null;
+        player.MoeTimeLeft = 0;
+        Earn(_rules.MoeTip);
+        AddSatisfaction(_rules.MoeSatisfactionBonus);
+        Raise(new CafeEvent(CafeEventType.MoeBonus, "Moe moe kyun!", customer.StationId, customer.Id, playerId, _rules.MoeTip));
+    }
+
+    private void UpdateMoeWindows(float dt)
+    {
+        foreach (var p in State.Players.Where(p => p.MoeTimeLeft > 0))
+        {
+            p.MoeTimeLeft -= dt;
+            if (p.MoeTimeLeft <= 0)
+            {
+                p.MoeTimeLeft = 0;
+                p.MoeCustomerId = null;
+            }
+        }
     }
 
     public void RepairEquipment(int playerId, string equipmentId)
@@ -566,6 +627,15 @@ public class LocalCafeSession : ICafeSession
             if (order.PrepTimeLeft <= 0)
             {
                 order.PrepTimeLeft = 0;
+                var entry = Menu.Items[order.Item];
+                if (entry.HandSeconds > 0)
+                {
+                    order.Status = OrderStatus.NeedsHand;
+                    Raise(new CafeEvent(CafeEventType.OrderNeedsHand,
+                        $"{entry.Name} for {StationName(order.StationId)}: {entry.HandStep} at the counter!",
+                        order.StationId, order.CustomerId));
+                    continue;
+                }
                 order.Status = OrderStatus.Ready;
                 Raise(new CafeEvent(CafeEventType.OrderReady,
                     $"{Menu.NameOf(order.Item)} for {StationName(order.StationId)} is ready at the counter.",

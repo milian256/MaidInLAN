@@ -99,6 +99,8 @@ public class ServerCafeSession : ICafeSession
 
     public void TakeOrder(int playerId, int customerId) => Send("TakeOrder", customerId);
     public void PickUpOrder(int playerId) => Send("PickUpOrder");
+    public void FinishByHand(int playerId) => Send("FinishByHand");
+    public void MoeMoeKyun(int playerId) => Send("MoeMoeKyun");
     public void ServeOrder(int playerId, int customerId) => Send("ServeOrder", customerId);
     public void RepairEquipment(int playerId, string equipmentId) => Send("RepairEquipment", equipmentId);
 

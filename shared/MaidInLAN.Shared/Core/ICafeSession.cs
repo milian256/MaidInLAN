@@ -36,6 +36,10 @@ public interface ICafeSession
 
     void TakeOrder(int playerId, int customerId);
     void PickUpOrder(int playerId);
+    /// <summary>Finish the oldest order that needs a hand step (sent after holding the key at the counter).</summary>
+    void FinishByHand(int playerId);
+    /// <summary>"Moe moe kyun!" right after serving a speciality: extra tip and mood.</summary>
+    void MoeMoeKyun(int playerId);
     void ServeOrder(int playerId, int customerId);
     void RepairEquipment(int playerId, string equipmentId);
 

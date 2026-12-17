@@ -863,7 +863,7 @@ What is implemented (hub at `/cafe`, `CafeHub.cs` / `ServerCafeSession.cs`):
 | client → server | `CreateRoom()` → `JoinResult` | Opens a café; fails when 5 are open |
 | client → server | `JoinRoom(code)` → `JoinResult` | Case and spaces are ignored; fails for unknown, full (4) or closed cafés |
 | server → client | `JoinResult { Ok, Error, Code, PlayerId }` | The reply to the two calls above |
-| client → server | `TakeOrder(customerId)`, `PickUpOrder()`, `ServeOrder(customerId)`, `RepairEquipment(equipmentId)`, `SpendSkillPoint(skill)`, `HireStaff(candidateId)`, `FireStaff(staffId)`, `BuyPc(slotId)`, `UpgradeSlot(slotId)`, `BuyDecor(slotId, item)`, `SetReady(ready)` | **No `playerId` argument**: the server uses the one tied to the connection |
+| client → server | `TakeOrder(customerId)`, `PickUpOrder()`, `ServeOrder(customerId)`, `RepairEquipment(equipmentId)`, `SpendSkillPoint(skill)`, `HireStaff(candidateId)`, `FireStaff(staffId)`, `BuyPc(slotId)`, `UpgradeSlot(slotId)`, `BuyDecor(slotId, item)`, `BuyKitchen(item)`, `FinishByHand()`, `MoeMoeKyun()`, `SetReady(ready)` | **No `playerId` argument**: the server uses the one tied to the connection |
 | client → server | `ReportPosition(x, y)` | About 15 per second |
 | client → server | `SetMovement(isMoving, wantsToSprint)` | Only when the keys change; the server owns the stamina |
 | server → client | `Event` (`CafeEvent`) | Every event of a tick, in order, **before** that tick's snapshot. The client holds events until the next snapshot. |

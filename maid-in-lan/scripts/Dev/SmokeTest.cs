@@ -207,6 +207,34 @@ public partial class SmokeTest : Node
             Check(state.PrestigeLevel.Level == 3 && Menu.AvailableAt(3).Contains(MenuItem.Noodles),
                 $"prestige {state.Prestige} reaches level 3 and unlocks noodles");
 
+            // --- maid-café speciality: hand step at the counter, then "Moe moe kyun!"
+            var regular = state.GetCustomerAtStation("pc1");
+            regular.Phase = CustomerPhase.WantsToOrder;
+            regular.WantedItem = MenuItem.Omurice;
+            regular.Patience = regular.PatienceMax = 60f; // they had none left after being served
+            await GoTo(pc1.ApproachPosition);
+            await Tap("interact");
+            var omurice = state.GetOrderForCustomer(regular.Id);
+            Check(omurice?.Item == MenuItem.Omurice, "took an omurice order");
+            await Seconds(Menu.Items[MenuItem.Omurice].PrepSeconds + 0.3f);
+            Check(omurice.Status == OrderStatus.NeedsHand, "after the stove the omurice waits for its ketchup heart");
+            await GoTo(counter.ServicePosition);
+            var handPrompt = counter.GetPrompt(_player);
+            Check(handPrompt?.Text.StartsWith("Draw ketchup heart") == true && handPrompt?.HoldSeconds > 0,
+                $"the counter asks to hold for the ketchup heart ({handPrompt?.Text})");
+            await Screenshot("04b_ketchup_heart");
+            await Hold("interact", handPrompt.Value.HoldSeconds + 0.3f);
+            Check(omurice.Status == OrderStatus.Ready, "holding at the counter finishes the omurice");
+            await Tap("interact");
+            await GoTo(pc1.ApproachPosition);
+            await Tap("interact");
+            Check(pc1.GetPrompt(_player)?.Text == "Moe moe kyun!", "after serving a speciality the PC offers 'Moe moe kyun!'");
+            await Screenshot("04c_moe_prompt");
+            int beforeMoe = state.Money;
+            await Tap("interact");
+            Check(state.Money == beforeMoe + _game.Rules.MoeTip, $"moe moe kyun gives a tip ({beforeMoe} -> {state.Money})");
+            await Screenshot("04d_moe_bonus");
+
             // --- end of day: goals decided, report, summary
             session.DebugEndShift();
             await Frames(3);
