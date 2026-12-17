@@ -1,3 +1,6 @@
 bin/
 obj/
 .vscode/
+
+# Exported game builds (Godot presets write to build/<platform>/)
+/build/

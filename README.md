@@ -165,6 +165,27 @@ F3 crash router · F4 make a customer order now · F5 end the day. All café eve
   the first one's player.
 - Not working online yet: a player who doesn't press ready blocks everybody; debug keys. Details and the plan: [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md).
 
+## Sharing the game (export)
+
+`maid-in-lan/export_presets.cfg` has three presets; each writes to `build/<platform>/` (ignored by git):
+
+| Preset | Output | Send |
+|---|---|---|
+| Windows Desktop | `build/windows/MaidInLAN.exe` + `data_MaidInLAN_windows_x86_64/` | zip the whole `build/windows` folder |
+| Linux | `build/linux/MaidInLAN.x86_64` + `data_MaidInLAN_linuxbsd_x86_64/` | zip the whole `build/linux` folder |
+| macOS | `build/macos/MaidInLAN.zip` (universal: Intel + Apple Silicon) | the zip as it is |
+
+- Once: install the **.NET export templates** for exactly this Godot version (editor: *Editor → Manage Export
+  Templates → Download and Install*). The C# game needs the `mono` templates, not the normal ones.
+- Export in the editor (*Project → Export… → Export All*) or from a terminal:
+  `godot --headless --path maid-in-lan --export-release "Linux" ../build/linux/MaidInLAN.x86_64`
+  (`"Windows Desktop"`, `"macOS"` likewise). All three can be built on Linux.
+- C# games keep their .NET files in the `data_…` folder next to the program, so always share the folder, not just the program.
+- **macOS:** the app is only ad-hoc signed (no Apple developer account), so macOS blocks it at first. Players
+  right-click the app → *Open* → *Open*, or allow it under *System Settings → Privacy & Security*.
+- **Windows:** SmartScreen may warn about an unknown publisher: *More info → Run anyway*.
+- Everybody must play the same version as the server (see *Online play*): send a new build when the server changes.
+
 ## Project layout
 
 ```
