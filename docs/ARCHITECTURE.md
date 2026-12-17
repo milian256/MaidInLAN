@@ -10,8 +10,8 @@
           │        │ commands: TakeOrder, PickUpOrder,   │
           │        │ ServeOrder, RepairEquipment         │
           │        ▼                                     │
-          │  GameManager.Session : ICafeSession ◀── today: LocalCafeSession (rules run here)
-          │        │ State (CafeState)   + EventRaised   │    later: ServerCafeSession (HTTP/JSON)
+          │  GameManager.Session : ICafeSession ◀── alone:  LocalCafeSession (rules run here)
+          │        │ State (CafeState)   + EventRaised   │    online: ServerCafeSession (SignalR → server)
           │        ▼                                     │
           │  Views read State every frame:               │
           │  stations, CustomerView, Hud, counter items  │
@@ -20,18 +20,19 @@
 
 | Layer | Where | Rule of thumb |
 |---|---|---|
-| **State** | `scripts/Core/CafeState.cs` | Plain data classes (money, satisfaction, customers, orders, equipment, players). Serializable to JSON. |
-| **Rules** | `scripts/Core/LocalCafeSession.cs` plus focused rule files: `StaminaRules`, `ProgressionRules` (XP, skills), `PrestigeRules`, `GoalRules`, `GameClock`; tuning in `ShiftRules.cs`, `Menu.cs` | The only code that *changes* state. No `using Godot;` in `Core/`. |
-| **Boundary** | `scripts/Core/ICafeSession.cs` | Commands in (return `void`), state + events out. |
+| **State** | `shared/MaidInLAN.Shared/Core/CafeState.cs` | Plain data classes (money, satisfaction, customers, orders, equipment, players). Serializable to JSON. |
+| **Rules** | `shared/MaidInLAN.Shared/Core/LocalCafeSession.cs` plus focused rule files: `StaminaRules`, `ProgressionRules` (XP, skills), `PrestigeRules`, `GoalRules`, `GameClock`; tuning in `ShiftRules.cs`, `Menu.cs` | The only code that *changes* state. No `using Godot;` in `Core/`. |
+| **Boundary** | `shared/MaidInLAN.Shared/Core/ICafeSession.cs` | Commands in (return `void`), state + events out. |
 | **Input & interaction** | `scripts/World/Player.cs`, `IInteractable.cs` | Turns key presses into commands. |
 | **Presentation** | `scripts/World/*`, `scripts/UI/*` | Reads state, shows it. Never stores gameplay data of its own. |
 
 **Why commands return nothing:** with a server, the answer arrives later over the network. If the UI
 already works by "send command → watch the state change", nothing has to be rewritten when the
-answer starts coming from the server instead of from `LocalCafeSession`.
+answer starts coming from the server instead of from `LocalCafeSession`. This is exactly how
+`ServerCafeSession` works now.
 
-**Why `Core/` has no Godot types:** the same files can later be moved into a shared .NET class library
-referenced by both the Godot project and the ASP.NET Core server, so the rules exist only once.
+**Why `Core/` has no Godot types:** it lives in the class library `shared/MaidInLAN.Shared` (`net8.0`),
+which both the Godot project and the ASP.NET Core server reference, so the rules exist only once.
 
 ## Scenes and Godot concepts used
 
@@ -83,53 +84,44 @@ referenced by both the Godot project and the ASP.NET Core server, so the rules e
 - **Lighting**: a `CanvasModulate` slightly dims the room and a few `PointLight2D`s add warm/neon glow.
 - **UI**: `CanvasLayer` + Containers, a shared `Theme` (`ui/theme.tres`), `%UniqueName` node access.
 
-## Plan for the ASP.NET Core server
+## The server
 
-Not implemented. This is the intended path:
+Built with ASP.NET Core and SignalR (`server/MaidInLAN.Server`). The full guide, with milestones and what
+is still missing, is [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md). In short:
 
-1. **Shared library**: move `scripts/Core/*` into `MaidInLAN.Shared` (class library, `net8.0`), referenced
-   by the Godot project and the server. `LocalCafeSession` becomes the server's rules engine (rename e.g.
-   `CafeSimulation`); the server ticks it with a timer (`BackgroundService`).
-2. **HTTP API** (JSON, first version):
-
-   | Method & path | Body | Purpose |
-   |---|---|---|
-   | `POST /api/cafes/{id}/join` | `{ name }` | Returns `playerId` (replaces the hard-coded player 1) |
-   | `GET  /api/cafes/{id}/state?since={version}` | – | Current `CafeState` (+ a version number) |
-   | `GET  /api/cafes/{id}/events?after={n}` | – | Events since n (for toasts/effects) |
-   | `POST /api/cafes/{id}/shift/start` | – | `StartShift` |
-   | `POST /api/cafes/{id}/orders/take` | `{ playerId, customerId }` | `TakeOrder` |
-   | `POST /api/cafes/{id}/orders/pickup` | `{ playerId }` | `PickUpOrder` |
-   | `POST /api/cafes/{id}/orders/serve` | `{ playerId, customerId }` | `ServeOrder` |
-   | `POST /api/cafes/{id}/equipment/{equipmentId}/repair` | `{ playerId }` | `RepairEquipment` |
-
-3. **Client**: write `ServerCafeSession : ICafeSession` using Godot's `HttpRequest` node or
-   `System.Net.Http.HttpClient`. Commands → POST. `Update()` → poll state ~5–10×/s and replace `State`.
-   Then change **one line** in `GameManager._Ready`. Later, polling can be replaced with WebSockets/SignalR.
-4. **Other players**: `PlayerState` needs a position so others can be drawn; send your position
-   periodically and spawn a second `Player.tscn` (with `Look = 1`, pink uniform, no input) for each remote
-   player. Remote players' movement is purely visual; only commands change the café.
-5. **Server-side validation** the client currently skips: is the player actually near the station? Was
-   the repair really held long enough (server can time it from a `StartRepair` command)?
-6. **Persistence**: total money, shift number, stats per café in a database (EF Core + SQLite/PostgreSQL).
-
-### What exactly needs to move to / be connected to the API
-
-| Feature | Today (local) | With the server |
+| Part | File | What it does |
 |---|---|---|
-| Money, satisfaction, shift timer | `LocalCafeSession.Update` | Server tick, sent in state |
+| Host | `Program.cs` | Registers SignalR, the `RoomManager` singleton and the tick loop; hub at `/cafe` |
+| Rooms | `RoomManager.cs` | Open cafés by 4-letter code (no `I`/`O`); max 5; closes cafés empty for 3 minutes |
+| One café | `CafeRoom.cs` | Owns one `LocalCafeSession`, a command mailbox (`ConcurrentQueue`) and the players (max 4). No SignalR code, so it is unit-tested (`tests/MaidInLAN.Tests/RoomTests.cs`) |
+| Tick loop | `RoomService.cs` | `BackgroundService`: ticks every café at 30 Hz with a fixed delta, sends its events, then every 3rd tick a snapshot, to the café's SignalR group |
+| Hub | `CafeHub.cs` | `CreateRoom()` / `JoinRoom(code)` return a `JoinResult`; command methods only enqueue, with the player id taken from the connection |
+
+On the client, `TitleScreen` connects, creates or joins a room, waits for the first snapshot and hands a
+`ServerCafeSession` to `GameManager` (`GameManager.ServerSession`). `ServerCafeSession` sends commands and
+queues incoming `Snapshot` / `Event` messages, which `Update()` applies on Godot's main thread. Other players
+are drawn by `World/RemotePlayerView.cs`.
+
+The server is packaged by the `Dockerfile` and published to ghcr.io by `.github/workflows/server-image.yml`
+on every push to `main` that touches the server or `shared/`.
+
+### Who does what: alone vs. online
+
+| Feature | Alone (local) | Online (server) |
+|---|---|---|
+| Money, satisfaction, shift timer | `LocalCafeSession.Update` | Server tick (`CafeRoom.Tick`), sent in the snapshot |
 | Customer spawning, patience, leaving | `LocalCafeSession` (random) | Server |
 | Order preparation & status | `LocalCafeSession` | Server |
-| PC / router breakdowns & repairs | `LocalCafeSession` | Server (validates repair commands) |
+| PC / router breakdowns & repairs | `LocalCafeSession` | Server (trusts the client's hold time for now) |
 | Which order a player carries | `PlayerState.CarriedOrderId` | Server (prevents two players taking the same order) |
-| Player id | `GameManager.LocalPlayerId = 1` | Returned by `join` |
-| Player movement & collision | Client only | Client, position shared for display |
-| Stamina & sprinting | `StaminaRules` via `UpdateMovement`, run by the client | Client predicts with the same `StaminaRules`, server re-checks it from reported movement |
+| Player id | `GameManager.LocalPlayerId = 1` | `JoinResult.PlayerId` from `CreateRoom` / `JoinRoom` |
+| Player movement & collision | Client only | Client; position sent with `ReportPosition` ~15×/s and drawn by the others |
+| Stamina & sprinting | `StaminaRules` via `UpdateMovement`, run by the client | Not yet: `UpdateMovement` is not sent, so nobody can sprint online |
 | Bubbles, prompts, HUD, effects | Client | Client (unchanged) |
 | Day progression, goals, prestige, XP & skill points | `LocalCafeSession` + rule files | Server |
 | AI employees (decisions, movement, work) | `StaffAi` inside `LocalCafeSession` | Server runs `StaffAi`; clients only draw `StaffState.Position` |
 | Hiring, firing, wages | `HireStaff` / `FireStaff` commands, wages at day end | Server |
-| Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Server loads the same `CafeLayout` (e.g. exported to JSON once) |
-| Buildings, upgrades, furniture (`CafeState.Slots`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` commands | Server (validates money) |
-| Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Server database; `SaveData` maps directly to a table/document per café |
-| Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available / admin endpoint |
+| Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Not yet: the server uses 6 placeholder PCs and no layout (staff stand still). Planned: `level.json` (M0-6) |
+| Buildings, upgrades, furniture (`CafeState.Slots`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` commands | Server (validates money); mostly rejected until the real level is loaded |
+| Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Not saved yet; the café is gone when it closes |
+| Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available |

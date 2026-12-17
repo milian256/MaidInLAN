@@ -4,8 +4,9 @@ A cozy, slightly chaotic **top-down (¾ view) LAN café management game** made w
 You are an employee of a gaming café: take snack orders, carry them from the counter to the right
 gamer, and fix PCs and the router when they crash, all before customers run out of patience.
 
-> Current state: **single-player prototype with a local simulation.** There is no server and no
-> multiplayer yet. The code is organised so both can be added (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+> Current state: **playable alone (rules run on your PC) or online with up to 4 players** (rules run on
+> our server; a host opens a café and friends join with a 4-letter code). Online play is still early:
+> see [Online play](#online-play) for what doesn't work there yet.
 
 ## Requirements
 
@@ -17,7 +18,8 @@ gamer, and fix PCs and the router when they crash, all before customers run out 
 ## Open & run
 
 1. Start Godot (.NET) → **Import** → select `maid-in-lan/project.godot`.
-2. Press **F5** (Run Project). The title screen opens; click **Start shift**.
+2. Press **F5** (Run Project). The title screen opens; click **New game** (or **Continue**) to play alone,
+   or **Host online café** / **Join with code** to play online.
 
 Or from a terminal:
 
@@ -30,6 +32,13 @@ godot --headless --path . --fixed-fps 60 res://scenes/dev/SmokeTest.tscn -- --so
 ```
 
 (`godot` = your Godot .NET executable, e.g. `Godot_v4.7.2-stable_mono_linux.x86_64`.)
+
+From the repository root:
+
+```bash
+dotnet test                                    # unit tests (rules, rooms)
+dotnet run --project server/MaidInLAN.Server   # run the game server locally on http://localhost:5009
+```
 
 ## How to play
 
@@ -74,9 +83,28 @@ closing time; cash can go negative if you hire too many.
 **Debug keys** (only when run from the editor / debug builds): F1 spawn customer · F2 break a busy PC ·
 F3 crash router · F4 make a customer order now · F5 end the day. All café events are printed to the Output panel.
 
+## Online play
+
+- **Host online café** asks the server for a new café and shows its **code** in the HUD. Friends type the
+  code and press **Join with code**. Up to 4 players per café, up to 5 cafés on the server at once.
+- The game connects to our server (`ServerAddress` in `scripts/UI/TitleScreen.cs`). To test against a local
+  server instead, start it (see above) and start Godot with the environment variable `MAID_SERVER=localhost:5009`.
+- `server/TestClient` is a small console client: `dotnet run --project server/TestClient -- create` or
+  `-- join ABCD` (add a URL like `http://localhost:5009/cafe` to pick the server).
+- A café closes 3 minutes after the last player leaves. **Online progress is not saved.**
+- Not working online yet: the café uses 6 placeholder PCs instead of the real level, so building is mostly
+  rejected; sprinting; the next day starts when the *first* player presses Next shift (no ready-check);
+  debug keys. Details and the plan: [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md).
+
 ## Project layout
 
 ```
+MaidInLAN.slnx               Solution: game, shared library, server, test client, tests
+shared/MaidInLAN.Shared/     Core/: pure C# game rules + state (NO Godot types), used by game AND server
+server/MaidInLAN.Server/     ASP.NET Core + SignalR server: rooms, tick loop, hub (see docs/MULTIPLAYER_PLAN.md)
+server/TestClient/           Console client for trying the server without the game
+tests/MaidInLAN.Tests/       xUnit tests (dotnet test)
+Dockerfile                   Builds the server image; .github/workflows/server-image.yml pushes it to ghcr.io
 maid-in-lan/                 Godot project (open this folder in Godot)
   scenes/
     main/                    TitleScreen.tscn, Main.tscn (GameManager + Cafe + Hud)
@@ -86,8 +114,7 @@ maid-in-lan/                 Godot project (open this folder in Godot)
     ui/                      Hud.tscn
     dev/                     SmokeTest.tscn (automated test)
   scripts/
-    Core/                    Pure C# game rules + state (NO Godot types) - future shared server code
-    Game/                    GameManager: creates the session, ticks it, debug keys
+    Game/                    GameManager (creates the session, ticks it, debug keys), ServerCafeSession, SaveSystem
     World/                   Node scripts for things in the café (player, stations, customers...)
     UI/                      HUD, title screen, volume sliders
     Audio/                   AudioManager (autoload: music, sound effects, volume) + Footsteps
@@ -104,6 +131,7 @@ docs/                        Architecture, server plan, assets/licences, next st
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together, and the plan for the ASP.NET Core server
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together (game, rules, server)
+- [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md): the multiplayer guide, milestones and what is done
 - [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): known limitations and tasks you can each pick up
 - [docs/ASSETS.md](docs/ASSETS.md): where every asset comes from and its licence

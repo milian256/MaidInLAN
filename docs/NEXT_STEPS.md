@@ -2,13 +2,17 @@
 
 ## Known limitations
 
-- **No multiplayer, no server.** `LocalCafeSession` simulates everything inside the client.
+- **Online play is early** (details in [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md#progress)): the server's
+  café uses 6 placeholder PCs instead of the real level (so building is mostly rejected and hired staff
+  stand still), nobody can sprint, progress is not saved, and the first player to press *Next shift*
+  starts the next day for everyone.
 - **Customers walk a fixed L-shaped route** (door → down → along the aisle → chair) and ignore
   furniture; there is no pathfinding. The layout keeps the door column and aisles free.
 - **The player can be hidden behind tall objects** (monitors, racks) when standing right behind them.
   That's correct depth sorting, but an outline/silhouette shader would help.
 - **Distance is not validated in the rules**: the client only lets you interact when close, but
-  `LocalCafeSession` itself trusts the command (the server should check).
+  `LocalCafeSession` itself trusts the command, also on the server. The same goes for reported positions
+  and repair hold times.
 - **Sound volumes are rough guesses** (`SfxFiles` in `scripts/Audio/AudioManager.cs`); some sounds may
   need a different file or loudness once everyone has played with them.
 - **AI employees walk through the player and each other** (they have no physics body); the player can
@@ -33,8 +37,8 @@
 Each task mostly touches one area, so you can work in parallel without merge conflicts.
 
 **Gameplay / rules (Core)**
-1. *New menu item:* add `Pizza` to `Menu.cs` and an icon (`IconId`, icons.png). Touches: `Core/Menu.cs`, `World/Icons.cs`.
-2. *Unit tests:* `Core/` has no Godot dependency, so create an xUnit project that tests `LocalCafeSession`
+1. *New menu item:* add `Pizza` to `Menu.cs` and an icon (`IconId`, icons.png). Touches: `shared/MaidInLAN.Shared/Core/Menu.cs`, `maid-in-lan/scripts/World/Icons.cs`.
+2. *Unit tests:* `tests/MaidInLAN.Tests` exists but has few rule tests. Add some for `LocalCafeSession`
    (e.g. "serving the wrong customer is rejected"). Good C# practice.
 3. *New incident type:* e.g. "customer spilled a drink" → a mess on the floor that must be cleaned.
    Needs state (`CafeState`), rules (`LocalCafeSession`), and a new interactable scene.
@@ -42,23 +46,24 @@ Each task mostly touches one area, so you can work in parallel without merge con
 
 **World / Godot**
 5. *Extend the café:* add PCs (instance `ComputerStation.tscn`, unique `StationId`), paint floor tiles,
-   add decoration with `Prop.tscn`.
-6. *Second employee locally:* add a second `Player` with `PlayerId = 2`, `Look = 1` and separate input
-   actions (e.g. arrow keys + Enter). Great preparation for co-op, and needs a second `PlayerState`.
-7. *Repair mini-game:* instead of only holding E, show a short sequence ("press ↑ ↓ ←") in the hold bar.
-8. *More sound:* quiet café ambience (keyboard clicks, chatter), PC fan noise, a faster music track near closing time.
+   add decoration with `Prop.tscn`. (Once the level export exists, re-export `level.json` afterwards.)
+6. *Repair mini-game:* instead of only holding E, show a short sequence ("press ↑ ↓ ←") in the hold bar.
+7. *More sound:* quiet café ambience (keyboard clicks, chatter), PC fan noise, a faster music track near closing time.
 
 **UI**
-9. *Order ticket list on the counter* or a small mini-map of which PCs need attention.
-10. *Settings menu:* window scale, volume, key rebinding.
+8. *Order ticket list on the counter* or a small mini-map of which PCs need attention.
+9. *Settings menu:* window scale and key rebinding (volume sliders already exist on the title and pause screens).
 
-**Server (bigger, together)**
-11. Follow the plan in [ARCHITECTURE.md](ARCHITECTURE.md#plan-for-the-aspnet-core-server): shared library →
-    minimal API with `GET state` / `POST commands` → `ServerCafeSession` in the client.
+**Server / multiplayer (see the [progress table](MULTIPLAYER_PLAN.md#progress))**
+10. *Level export (M0-6):* write `level.json` from the Godot level and load it on the server. Unblocks
+    building and staff online. The most useful next ticket.
+11. *Ready-check (M4):* the next day starts only when every player in the café is ready.
+12. *Sprinting online:* send `IsMoving` / `WantsToSprint` with `ReportPosition`.
+13. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
 
 ## Testing your changes
 
-- `dotnet build` in `maid-in-lan/` must show 0 errors.
+- `dotnet build` in `maid-in-lan/` must show 0 errors, and `dotnet test` (repository root) must pass.
 - Run `res://scenes/dev/SmokeTest.tscn` (or headless, see README). It plays the core loop with simulated
   input and prints `ok` / `FAIL` for each check. Add a check when you add a feature.
 - Use the debug keys (F1–F5) to create situations quickly instead of waiting for random events.
