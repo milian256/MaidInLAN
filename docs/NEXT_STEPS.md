@@ -3,8 +3,8 @@
 ## Known limitations
 
 - **Online play is still young** (details in [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md#progress)): progress is
-  not saved, the first day starts as soon as the host opens the café, a player who never presses *Next day*
-  blocks the others, and with 20 players the server lagged in the load test (cause not found yet).
+  not saved, a player who never presses ready blocks the others, and with 20 players the server lagged in
+  the load test (cause not found yet).
   Sprinting online reacts a fraction of a second late (stamina comes from the server).
 - **Customers walk a fixed L-shaped route** (door → down → along the aisle → chair) and ignore
   furniture; there is no pathfinding. The layout keeps the door column and aisles free.
@@ -55,11 +55,10 @@ Each task mostly touches one area, so you can work in parallel without merge con
 9. *Settings menu:* window scale and key rebinding (volume sliders already exist on the title and pause screens).
 
 **Server / multiplayer (see the [progress table](MULTIPLAYER_PLAN.md#progress))**
-10. *Lobby:* the first day starts when everyone is ready, like the days after it.
-11. *Load test on the server machine:* find out whether the lag with 20 players comes from the server
+10. *Load test on the server machine:* find out whether the lag with 20 players comes from the server
     (`server/LoadTest`, PR #10).
-12. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
-13. *AFK players:* a timeout or a way to start the day without someone who never presses *Next day*.
+11. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
+12. *AFK players:* a timeout or a way to start the day without someone who never presses ready.
 
 ## Testing your changes
 

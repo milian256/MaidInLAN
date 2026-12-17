@@ -51,6 +51,15 @@ public class RoomPlayTests
         for (int i = 0; i < ticks; i++) room.Tick();
     }
 
+    /// <summary>A new café waits in the lobby: everybody presses ready, then day 1 starts.</summary>
+    private static void StartFirstDay(CafeRoom room, params int[] players)
+    {
+        foreach (int id in players) room.Enqueue(s => ((LocalCafeSession)s).SetReady(id, true));
+        room.Tick();
+        Assert.Equal(ShiftPhase.Running, room.State.Phase);
+        Assert.Equal(1, room.State.Day);
+    }
+
     /// <summary>Ends the day the way a real shift end does, then lets the room notice.</summary>
     private static void EndDay(CafeRoom room)
     {
@@ -68,11 +77,46 @@ public class RoomPlayTests
     }
 
     [Fact]
+    public void NewRoom_WaitsInTheLobby_WithoutCustomers()
+    {
+        var room = NewRoom();
+        room.TryAddPlayer("a");
+        Run(room, 30 * 20); // 20 seconds: customers would have come by now in a running day
+        Assert.Equal(ShiftPhase.NotStarted, room.State.Phase);
+        Assert.Equal(0, room.State.Day);
+        Assert.Empty(room.State.Customers);
+    }
+
+    [Fact]
+    public void FirstDay_StartsOnlyWhenEveryoneInTheLobbyIsReady()
+    {
+        var room = NewRoom();
+        int a = room.TryAddPlayer("a").PlayerId, b = room.TryAddPlayer("b").PlayerId;
+
+        room.Enqueue(s => ((LocalCafeSession)s).SetReady(a, true));
+        Run(room, 3);
+        Assert.Equal(ShiftPhase.NotStarted, room.State.Phase); // b is not ready yet
+
+        room.Enqueue(s => ((LocalCafeSession)s).SetReady(b, true));
+        room.Tick();
+        Assert.Equal(ShiftPhase.Running, room.State.Phase);
+        Assert.Equal(1, room.State.Day);
+    }
+
+    [Fact]
+    public void EmptyRoom_DoesNotStartByItself()
+    {
+        var room = NewRoom();
+        Run(room, 30);
+        Assert.Equal(ShiftPhase.NotStarted, room.State.Phase);
+    }
+
+    [Fact]
     public void NextDay_StartsOnlyWhenEveryPlayerIsReady()
     {
         var room = NewRoom();
         int a = room.TryAddPlayer("a").PlayerId, b = room.TryAddPlayer("b").PlayerId;
-        room.Tick();
+        StartFirstDay(room, a, b);
         EndDay(room);
 
         room.Enqueue(s => ((LocalCafeSession)s).SetReady(a, true));
@@ -90,9 +134,8 @@ public class RoomPlayTests
     public void NextDay_StartsWhenTheOnePlayerWhoIsNotReadyLeaves()
     {
         var room = NewRoom();
-        int a = room.TryAddPlayer("a").PlayerId;
-        room.TryAddPlayer("b");
-        room.Tick();
+        int a = room.TryAddPlayer("a").PlayerId, b = room.TryAddPlayer("b").PlayerId;
+        StartFirstDay(room, a, b);
         EndDay(room);
 
         room.Enqueue(s => ((LocalCafeSession)s).SetReady(a, true));
@@ -106,6 +149,7 @@ public class RoomPlayTests
     {
         var room = NewRoom();
         int a = room.TryAddPlayer("a").PlayerId;
+        StartFirstDay(room, a);
         room.Enqueue(s => ((LocalCafeSession)s).SetReady(a, true));
         room.Tick();
         Assert.False(room.State.GetPlayer(a).IsReady);
@@ -116,7 +160,7 @@ public class RoomPlayTests
     {
         var room = NewRoom();
         int a = room.TryAddPlayer("a").PlayerId;
-        room.Tick();
+        StartFirstDay(room, a);
 
         room.Enqueue(_ => room.SetInput(a, isMoving: true, wantsToSprint: true));
         Run(room, 30); // one second
@@ -135,7 +179,7 @@ public class RoomPlayTests
     {
         var room = NewRoom();
         int a = room.TryAddPlayer("a").PlayerId;
-        room.Tick();
+        StartFirstDay(room, a);
         EndDay(room);
 
         var candidate = room.State.Candidates.First();

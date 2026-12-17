@@ -246,10 +246,13 @@ public class LocalCafeSession : ICafeSession
         StaminaRules.Apply(player, isMoving, wantsToSprint && IsRunning(), (float)delta, _rules);
     }
 
-    /// <summary>Multiplayer: "I am ready for the next day." Only counts between days. (The room decides when all are ready.)</summary>
+    /// <summary>
+    /// Multiplayer: "I am ready for the next day." Only counts while no day is running: before the first day
+    /// (the lobby) and between days. (The room decides when all are ready.)
+    /// </summary>
     public void SetReady(int playerId, bool ready)
     {
-        if (State.Phase != ShiftPhase.Ended) return;
+        if (State.Phase == ShiftPhase.Running) return;
         var player = State.GetPlayer(playerId);
         if (player != null) player.IsReady = ready;
     }

@@ -177,9 +177,15 @@ public class Bot(int number, Uri url, LoadTestOptions options)
             var state = _state;
             if (state == null) return;
 
-            if (state.Phase == ShiftPhase.Ended && !_readySent)
+            // In the lobby, wait until the café is full (or 5 s), so the day doesn't start before the others joined.
+            int humans = state.Players.Count(p => p.Id < StaffRules.FirstStaffActorId);
+            bool everyoneHere = state.Phase != ShiftPhase.NotStarted
+                                || humans >= Math.Min(options.PlayersPerRoom, 4)
+                                || now - Stats.StartedAt > 5;
+
+            if (state.Phase != ShiftPhase.Running && !_readySent && everyoneHere)
             {
-                // Like pressing "Next shift" on the summary screen. Not timed: it has no answer of its own.
+                // Like pressing "Open the café" in the lobby or "Next day" after a day. Not timed: no answer of its own.
                 _readySent = true;
                 method = "SetReady";
                 args = [true];
