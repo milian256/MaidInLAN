@@ -1,0 +1,50 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','edgeLabelBackground':'#ffffff','clusterBkg':'#faf8ff','clusterBorder':'#b9b4d6','titleColor':'#1b1730'},'flowchart':{'curve':'basis','htmlLabels':true,'padding':14,'wrappingWidth':380,'nodeSpacing':40,'rankSpacing':55}}}%%
+flowchart LR
+    subgraph host["1. Hosting"]
+        direction TB
+        h1(["Press <b>Host online café</b>"]):::game
+        h2["Server: CreateRoom"]:::server
+        h3{"Room<br/>left?"}:::decision
+        h4["New café with a random code<br/><b>KQZR</b> (no I, no O)"]:::room
+        h5["Code shown<br/>in the top bar"]:::game
+        e1["The server is full.<br/>Try again later."]:::bad
+        h1 --> h2 --> h3
+        h3 -- yes --> h4 --> h5
+        h3 -- no --> e1
+    end
+
+    subgraph join["2. Joining"]
+        direction TB
+        j1(["Friend types <b>KQZR</b>,<br/>presses <b>Join with code</b>"]):::game
+        j2["Server: JoinRoom(KQZR)"]:::server
+        j3{"Code<br/>exists?"}:::decision
+        j4{"Under<br/>4 players?"}:::decision
+        j5["Joined: same café,<br/>same day, same state"]:::good
+        e2["There is no café<br/>with that code."]:::bad
+        e3["That café is full."]:::bad
+        j1 --> j2 --> j3
+        j3 -- yes --> j4
+        j3 -- no --> e2
+        j4 -- yes --> j5
+        j4 -- no --> e3
+    end
+
+    subgraph closing["3. Closing"]
+        direction TB
+        c1["Last player leaves"]:::room
+        c2["Empty for 3 minutes"]:::room
+        c3["Café closes,<br/>the code is free again"]:::lib
+        c1 --> c2 --> c3
+    end
+
+    host -. "tell your friends" .-> join
+    join -.-> closing
+
+    classDef game fill:#ffd6e8,stroke:#ff5fa3,stroke-width:2px,color:#3a0f26
+    classDef server fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef room fill:#e0f7ff,stroke:#1fb5d6,stroke-width:2px,stroke-dasharray:5 3,color:#06303b
+    classDef lib fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef infra fill:#e6dcff,stroke:#8b5cf6,stroke-width:2px,color:#20114d
+    classDef good fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef bad fill:#ffe0e0,stroke:#ef4444,stroke-width:2px,color:#4a0d0d
+    classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730

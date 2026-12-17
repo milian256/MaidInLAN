@@ -58,6 +58,12 @@ Each task mostly touches one area, so you can work in parallel without merge con
 10. *Lobby:* the first day starts when everyone is ready, like the days after it.
 11. *Load test on the server machine:* find out whether the lag with 20 players comes from the server
     (`server/LoadTest`, PR #10).
+    A test against the live server (December 2026; 16 bots in 4 cafés that took orders, repaired and hired
+    12 staff, from a computer outside the server's network) did not show server-side lag: the game server used
+    13-17% of one CPU core and about 110 MB, snapshots arrived every 99 ms (95% under 106 ms) and a command
+    took about 80 ms (95% under 112 ms). So look at the machine and the connection that run the bots first:
+    20 players in one process receive about 1 MB/s of snapshots (about 5 KB, 10 times a second, per player).
+    Smaller snapshots (`[JsonIgnore]` on computed properties, M0-3) would help every client.
 12. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
 13. *AFK players:* a timeout or a way to start the day without someone who never presses *Next day*.
 
