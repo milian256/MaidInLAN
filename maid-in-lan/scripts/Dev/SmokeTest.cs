@@ -321,9 +321,16 @@ public partial class SmokeTest : Node
         await Frames(3); // let the HUD notice that the day ended (a player can't be faster than that)
         state.Money = 2000; // test money
         int pcsBefore = state.Equipment.Count(e => e.Kind == EquipmentKind.Computer);
+        // Stand right where the new PC's desk will be (a friend online can build there while we stand on it).
+        var pc7Spot = _cafe.GetNode<ComputerStation>("Entities/PC7").GlobalPosition + new Vector2(0, -12);
+        _player.GlobalPosition = pc7Spot;
         session.BuyPc("pc7", 1);
         Check(state.GetSlot("pc7").Level == 1 && state.Equipment.Count(e => e.Kind == EquipmentKind.Computer) == pcsBefore + 1,
             "buying a PC adds a working station");
+        await PhysicsFrames(4);
+        Check(IsInsideAnyFootprint(pc7Spot) && !IsInsideAnyFootprint(_player.GlobalPosition) &&
+              _player.GlobalPosition.DistanceTo(pc7Spot) < 64,
+            $"a PC built where the player stands pushes them out next to it ({pc7Spot} -> {_player.GlobalPosition})");
         session.UpgradeSlot("pc1", 1);
         Check(state.GetSlot("pc1").Level == 2, "PC 1 upgraded to level 2");
         session.UpgradeSlot(BuildCatalog.CounterSlotId, 1);
