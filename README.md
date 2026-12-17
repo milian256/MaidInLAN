@@ -91,10 +91,15 @@ F3 crash router · F4 make a customer order now · F5 end the day. All café eve
   server instead, start it (see above) and start Godot with the environment variable `MAID_SERVER=localhost:5009`.
 - `server/TestClient` is a small console client: `dotnet run --project server/TestClient -- create` or
   `-- join ABCD` (add a URL like `http://localhost:5009/cafe` to pick the server).
+- Between days everyone builds, hires and spends skill points; the next day starts when **every player**
+  has pressed *Next day* (the end-of-day screen shows "2/3 ready").
+- The server plays the same level as the game, loaded from `server/MaidInLAN.Server/level.json`. **After
+  changing the level in Godot, export it again** (`godot --headless --path maid-in-lan res://scenes/dev/ExportLevel.tscn`,
+  it prints `LEVEL OK`) and commit the file, or building online is rejected.
+- `server/LoadTest` plays many bots at once to check the server (see its README).
 - A café closes 3 minutes after the last player leaves. **Online progress is not saved.**
-- Not working online yet: the café uses 6 placeholder PCs instead of the real level, so building is mostly
-  rejected; sprinting; the next day starts when the *first* player presses Next shift (no ready-check);
-  debug keys. Details and the plan: [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md).
+- Not working online yet: the first day starts as soon as the host opens the café (no lobby); a player who
+  doesn't press *Next day* blocks everybody; debug keys. Details and the plan: [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md).
 
 ## Project layout
 
