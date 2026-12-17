@@ -155,7 +155,14 @@ F3 crash router · F4 make a customer order now · F5 end the day. All café eve
   it prints `LEVEL OK`) and commit the file, or building online is rejected.
 - `server/LoadTest` plays many bots at once to check the server (see its [README](server/LoadTest/README.md),
   results on the real server in the [load-test chart](docs/presentation/out/05-load-test.svg)).
-- A café closes 3 minutes after the last player leaves. **Online progress is not saved.**
+- **Thrown out?** The title screen remembers the last code: press **Rejoin** and you get your own player back
+  (same XP and skills). Your game keeps a secret player id in its user folder (`player_token.txt`) for that.
+  A café closes 3 minutes after the last player leaves; until then everyone who left can rejoin.
+- **Online saves:** at the end of every day the **host's** game keeps the café (`online_cafe.json`, separate from
+  the single-player save). *Host saved online café* opens it again with a new code; friends who join get their
+  own player back. Hosting a *new* online café replaces that save at the end of its first day.
+- Two game windows on one PC share the player id. Start the second one with `MAID_PLAYER=2`, or it takes over
+  the first one's player.
 - Not working online yet: a player who doesn't press ready blocks everybody; debug keys. Details and the plan: [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md).
 
 ## Project layout

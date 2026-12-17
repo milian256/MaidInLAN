@@ -28,9 +28,9 @@ public partial class RemotePlayerView : Node2D
     public override void _Process(double delta)
     {
         var player = GameManager.Instance?.Session?.State.GetPlayer(PlayerId);
-        if (player == null)
+        if (player == null || player.IsAway)
         {
-            QueueFree(); // they left
+            QueueFree(); // they left (a new view is made if they come back)
             return;
         }
 

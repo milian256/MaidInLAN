@@ -31,6 +31,7 @@ public class Bot(int number, Uri url, LoadTestOptions options)
     private readonly Random _random = new(1000 + number);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private HubConnection? _connection;
+    private readonly string _token = Guid.NewGuid().ToString(); // every bot is its own player
 
     private CafeState? _state;
     private double _lastSnapshotAt = -1;
@@ -68,8 +69,8 @@ public class Bot(int number, Uri url, LoadTestOptions options)
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
             await _connection.StartAsync(timeout.Token);
             JoinResult result = code == null
-                ? await _connection.InvokeAsync<JoinResult>("CreateRoom", timeout.Token)
-                : await _connection.InvokeAsync<JoinResult>("JoinRoom", code, timeout.Token);
+                ? await _connection.InvokeAsync<JoinResult>("CreateRoom", _token, timeout.Token)
+                : await _connection.InvokeAsync<JoinResult>("JoinRoom", code, _token, timeout.Token);
 
             if (!result.Ok)
             {
@@ -178,7 +179,7 @@ public class Bot(int number, Uri url, LoadTestOptions options)
             if (state == null) return;
 
             // In the lobby, wait until the café is full (or 5 s), so the day doesn't start before the others joined.
-            int humans = state.Players.Count(p => p.Id < StaffRules.FirstStaffActorId);
+            int humans = state.Players.Count(p => p.Id < StaffRules.FirstStaffActorId && !p.IsAway);
             bool everyoneHere = state.Phase != ShiftPhase.NotStarted
                                 || humans >= Math.Min(options.PlayersPerRoom, 4)
                                 || now - Stats.StartedAt > 5;
