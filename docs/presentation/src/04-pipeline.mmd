@@ -1,0 +1,37 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','edgeLabelBackground':'#ffffff','clusterBkg':'#faf8ff','clusterBorder':'#b9b4d6','titleColor':'#1b1730'},'flowchart':{'curve':'basis','htmlLabels':true,'padding':14,'wrappingWidth':380,'nodeSpacing':40,'rankSpacing':55}}}%%
+flowchart LR
+    subgraph dev["1. Code"]
+        d1["Two developers<br/>branch, commit,<br/><b>pull request</b>"]:::game
+    end
+    subgraph gh["2. Build on GitHub"]
+        g1["Merge into <b>main</b>"]:::lib
+        g2["GitHub Actions builds<br/>the server image<br/>(amd64 and arm64)"]:::lib
+        g3[("Docker image<br/>on ghcr.io")]:::lib
+        g1 --> g2 --> g3
+    end
+    subgraph nr["3. Deploy with NeoRun"]
+        n1["Plan: pin the exact<br/>image version"]:::infra
+        n2{"A person approves<br/>in the console"}:::decision
+        n1 --> n2
+    end
+    subgraph vps["4. Our server"]
+        v1["Start the new version<br/>next to the old one"]:::server
+        v2["Health check"]:::server
+        v3["Switch HTTPS traffic (Caddy),<br/>stop the old one.<br/><i>Rollback is possible</i>"]:::server
+        v1 --> v2 --> v3
+    end
+    p(["Players<br/>on the internet"]):::game
+
+    d1 --> g1
+    g3 --> n1
+    n2 -- approved --> v1
+    v3 --> p
+
+    classDef game fill:#ffd6e8,stroke:#ff5fa3,stroke-width:2px,color:#3a0f26
+    classDef server fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef room fill:#e0f7ff,stroke:#1fb5d6,stroke-width:2px,stroke-dasharray:5 3,color:#06303b
+    classDef lib fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef infra fill:#e6dcff,stroke:#8b5cf6,stroke-width:2px,color:#20114d
+    classDef good fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef bad fill:#ffe0e0,stroke:#ef4444,stroke-width:2px,color:#4a0d0d
+    classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730

@@ -1,0 +1,24 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','primaryColor':'#cdf4ff','primaryBorderColor':'#1fb5d6','transitionColor':'#6b6f8d','transitionLabelColor':'#1b1730','labelBackgroundColor':'#ffffff','noteBkgColor':'#ffffff','noteTextColor':'#1b1730','edgeLabelBackground':'#ffffff','tertiaryColor':'#ffffff'}}}%%
+stateDiagram-v2
+    direction LR
+    state "Day summary<br/>build, hire, spend skill points" as Summary
+    state "Waiting for the others<br/>(2/3 ready)" as Waiting
+    state "Shift running" as Running
+    state "Paused when nobody is connected<br/>(planned)" as Paused
+
+    [*] --> Summary
+    Summary --> Waiting: I press Next day
+    Waiting --> Summary: I un-ready
+    Waiting --> Running: every human player is ready
+    Running --> Summary: shift ends
+    Running --> Paused: last player leaves
+    Paused --> Running: someone rejoins
+
+    classDef done fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef wait fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef play fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef later fill:#f1f1f5,stroke:#9aa0b5,stroke-width:2px,stroke-dasharray:5 3,color:#4b4f66
+    class Summary done
+    class Waiting wait
+    class Running play
+    class Paused later
