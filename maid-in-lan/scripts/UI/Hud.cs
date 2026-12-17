@@ -19,7 +19,8 @@ public partial class Hud : CanvasLayer
     private const float ToastSeconds = 3f;
 
     // Top bar
-    private Label _roomCode;
+    private Label _roomCode, _readyStatus;
+    private Button _nextShiftButton;
     private Label _money, _prestige, _satisfactionLabel, _clock, _network, _pcs;
     private ProgressBar _prestigeBar, _satisfaction;
     private TextureRect _networkIcon;
@@ -60,6 +61,10 @@ public partial class Hud : CanvasLayer
         _network = GetNode<Label>("%Network");
         _networkIcon = GetNode<TextureRect>("%NetworkIcon");
         _roomCode = GetNode<Label>("%RoomCode");
+        _nextShiftButton = GetNode<Button>("%NextShiftButton");
+        // Online only: "2/3 ready" under the buttons of the end-of-day screen (see UpdateReadyStatus)
+        _readyStatus = new Label { HorizontalAlignment = HorizontalAlignment.Center, Visible = false };
+        _nextShiftButton.GetParent().GetParent().AddChild(_readyStatus);
         _pcs = GetNode<Label>("%Pcs");
         _requestsPanel = GetNode<Control>("%RequestsPanel");
         _requestList = GetNode<VBoxContainer>("%RequestList");
@@ -186,6 +191,22 @@ public partial class Hud : CanvasLayer
         }
         // With a server, a spent skill point only shows up in a later snapshot, so keep the buttons current.
         if (_summary.Visible) RefreshSkills(me);
+        UpdateReadyStatus(state, me);
+    }
+
+    /// <summary>Online: the next day starts when everybody has pressed "Next day". Show who is still missing.</summary>
+    private void UpdateReadyStatus(CafeState state, PlayerState me)
+    {
+        _readyStatus.Visible = _summary.Visible && GameManager.Instance?.Session is ServerCafeSession;
+        if (!_readyStatus.Visible) return;
+
+        var humans = state.Players.Where(p => p.Id < StaffRules.FirstStaffActorId).ToList(); // not the hired staff
+        int ready = humans.Count(p => p.IsReady);
+        bool iAmReady = me?.IsReady == true;
+        _readyStatus.Text = iAmReady
+            ? $"Waiting for the others… ({ready}/{humans.Count} ready)"
+            : $"{ready}/{humans.Count} ready";
+        _nextShiftButton.Disabled = iAmReady;
     }
 
     /// <summary>Multiplayer: the server is gone. Nothing can continue, so offer the way back to the title screen.</summary>
