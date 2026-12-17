@@ -36,6 +36,8 @@ flowchart TB
     classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730
 ```
 
+More diagrams (the server, joining a café, deployment, load test) are in [presentation/](presentation/README.md).
+
 | Layer | Where | Rule of thumb |
 |---|---|---|
 | **State** | `shared/MaidInLAN.Shared/Core/CafeState.cs` | Plain data classes (money, satisfaction, customers, orders, equipment, players). Serializable to JSON. |
