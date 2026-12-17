@@ -81,7 +81,13 @@ public class StaffAi
         if (ready > fetching)
             return (StaffTaskType.PickUp, "counter", Layout.CounterPoint);
 
-        // 3. Customers who want to order - the most impatient first.
+        // 3. Orders that need a hand step at the counter (ketchup heart...), one employee per order.
+        int needHand = State.Orders.Count(o => o.Status == OrderStatus.NeedsHand);
+        int finishing = State.Staff.Count(s => s != staff && s.Task == StaffTaskType.HandStep);
+        if (actor.CarriedOrderId == null && needHand > finishing)
+            return (StaffTaskType.HandStep, "counter", Layout.CounterPoint);
+
+        // 4. Customers who want to order - the most impatient first.
         var customer = State.Customers
             .Where(c => c.Phase == CustomerPhase.WantsToOrder && !IsClaimed(staff, StaffTaskType.TakeOrder, c.Id.ToString()))
             .OrderBy(c => c.Patience)
@@ -119,6 +125,8 @@ public class StaffAi
                 return actor.CarriedOrderId is int id && State.GetOrder(id) is { } o && o.CustomerId.ToString() == staff.TaskTarget;
             case StaffTaskType.Repair:
                 return State.GetEquipment(staff.TaskTarget)?.IsBroken == true;
+            case StaffTaskType.HandStep:
+                return actor.CarriedOrderId == null && State.Orders.Any(o => o.Status == OrderStatus.NeedsHand);
             default:
                 return true;
         }
@@ -176,6 +184,8 @@ public class StaffAi
             StaffTaskType.TakeOrder => StaffRules.TakeOrderSeconds,
             StaffTaskType.PickUp => StaffRules.PickUpSeconds,
             StaffTaskType.Deliver => StaffRules.ServeSeconds,
+            StaffTaskType.HandStep => State.Orders.Where(o => o.Status == OrderStatus.NeedsHand).OrderBy(o => o.Id)
+                .Select(o => Menu.Items[o.Item].HandSeconds).FirstOrDefault(),
             _ => State.GetEquipment(staff.TaskTarget)?.Kind == EquipmentKind.Network
                 ? _session.Rules.NetworkRepairSeconds
                 : _session.Rules.ComputerRepairSeconds,
@@ -200,6 +210,9 @@ public class StaffAi
                 break;
             case StaffTaskType.Repair:
                 _session.RepairEquipment(staff.Id, staff.TaskTarget);
+                break;
+            case StaffTaskType.HandStep:
+                _session.FinishByHand(staff.Id);
                 break;
         }
     }

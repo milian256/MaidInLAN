@@ -33,7 +33,7 @@ public class CafeRoom
         // The real level: the same places and walkable floor as in the game (exported to level.json).
         _session = new LocalCafeSession(level.Slots) { Layout = level.ToLayout() };
         _session.EventRaised += e => _events.Add(e);
-        _session.StartShift();
+        // No StartShift here: the café waits in the lobby until every player is ready (see Tick).
     }
 
     public int PlayerCount
@@ -97,8 +97,8 @@ public class CafeRoom
 
         _session.Update(1.0 / 30);
 
-        // Between days: the next day starts when every player in the café is ready.
-        if (_session.State.Phase == ShiftPhase.Ended)
+        // Lobby (before day 1) and between days: the next day starts when every player in the café is ready.
+        if (_session.State.Phase != ShiftPhase.Running)
         {
             var players = _session.State.Players.Where(IsHuman).ToList();
             if (players.Count > 0 && players.All(p => p.IsReady)) _session.StartShift();

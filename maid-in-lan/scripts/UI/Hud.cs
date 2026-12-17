@@ -45,7 +45,7 @@ public partial class Hud : CanvasLayer
     private readonly List<IconRow> _requestRows = new();
     private readonly List<IconRow> _goalRows = new();
     private float _toastTimeLeft;
-    private ShiftPhase _lastPhase = ShiftPhase.NotStarted;
+    private ShiftPhase? _lastPhase; // null = nothing shown yet, so the first frame always decides
 
     /// <summary>One line of a list: icon, text and an optional small bar.</summary>
     private record IconRow(HBoxContainer Root, TextureRect Icon, Label Text, ProgressBar Bar);
@@ -182,7 +182,7 @@ public partial class Hud : CanvasLayer
         if (state.Phase != _lastPhase)
         {
             _lastPhase = state.Phase;
-            _summary.Visible = state.Phase == ShiftPhase.Ended;
+            _summary.Visible = state.Phase == ShiftPhase.Ended || IsLobby(state);
             if (_summary.Visible)
             {
                 RefreshSummary(state, me);
@@ -193,6 +193,13 @@ public partial class Hud : CanvasLayer
         if (_summary.Visible) RefreshSkills(me);
         UpdateReadyStatus(state, me);
     }
+
+    /// <summary>
+    /// Online, before day 1: the café waits until everybody is in. The end-of-day screen is reused as the
+    /// lobby (code to share, ready button); single player starts the first day right away.
+    /// </summary>
+    private static bool IsLobby(CafeState state) =>
+        state.Phase == ShiftPhase.NotStarted && GameManager.Instance?.Session is ServerCafeSession;
 
     /// <summary>Online: the next day starts when everybody has pressed "Next day". Show who is still missing.</summary>
     private void UpdateReadyStatus(CafeState state, PlayerState me)
@@ -236,8 +243,9 @@ public partial class Hud : CanvasLayer
         _prestigeBar.Value = PrestigeRules.Progress01(state.Prestige);
         _prestigeBar.TooltipText = state.PrestigeLevel.Name;
         _satisfaction.Value = state.Satisfaction;
-        _satisfactionLabel.Text = $"{Mathf.RoundToInt(state.Satisfaction)}%";
-        _clock.Text = GameClock.Format(state, rules);
+        bool beforeDayOne = state.Phase == ShiftPhase.NotStarted; // online lobby: there is no day (or mood) yet
+        _satisfactionLabel.Text = beforeDayOne ? "-" : $"{Mathf.RoundToInt(state.Satisfaction)}%";
+        _clock.Text = beforeDayOne ? "Lobby" : GameClock.Format(state, rules);
 
         // Online: show the café's code so friends can join
         if (GameManager.Instance?.Session is ServerCafeSession online)
@@ -280,6 +288,7 @@ public partial class Hud : CanvasLayer
                 {
                     OrderStatus.Preparing => "...",
                     OrderStatus.Ready => "ready",
+                    OrderStatus.NeedsHand => "by hand!",
                     OrderStatus.Carried => "carried",
                     _ => "",
                 };
@@ -368,6 +377,24 @@ public partial class Hud : CanvasLayer
 
     private void RefreshSummary(CafeState state, PlayerState me)
     {
+        // The lobby uses the same screen without the day's results, skills, staff (no applicants yet)
+        // and building (a new café has no money yet).
+        bool lobby = IsLobby(state);
+        foreach (var node in new Control[] { _summaryStats, _summaryGoals, _summaryPrestige, _skillsTitle,
+                     GetNode<Control>("%SkillGrid"), GetNode<Control>("%StaffButton"), GetNode<Control>("%BuildButton") })
+            node.Visible = !lobby;
+        _nextShiftButton.Text = lobby ? "Open the café" : "Next day";
+        bool online = GameManager.Instance?.Session is ServerCafeSession;
+        GetNode<Button>("%SummaryTitleButton").Text = online ? "Leave café" : "Save & quit"; // nothing is saved online
+        if (lobby)
+        {
+            string code = (GameManager.Instance.Session as ServerCafeSession)?.RoomCode;
+            _summaryTitle.Text = $"Café {code}";
+            _summaryReason.Text = $"Friends join with the code {code}.\n" +
+                                  "The first day starts when everyone has pressed \"Open the café\".";
+            return;
+        }
+
         var report = state.LastDay;
         var s = state.Stats;
         _summaryTitle.Text = $"Day {state.Day} ({GameClock.Weekday(state.Day)}) complete";

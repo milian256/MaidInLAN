@@ -99,6 +99,8 @@ public class ServerCafeSession : ICafeSession
 
     public void TakeOrder(int playerId, int customerId) => Send("TakeOrder", customerId);
     public void PickUpOrder(int playerId) => Send("PickUpOrder");
+    public void FinishByHand(int playerId) => Send("FinishByHand");
+    public void MoeMoeKyun(int playerId) => Send("MoeMoeKyun");
     public void ServeOrder(int playerId, int customerId) => Send("ServeOrder", customerId);
     public void RepairEquipment(int playerId, string equipmentId) => Send("RepairEquipment", equipmentId);
 
@@ -108,6 +110,7 @@ public class ServerCafeSession : ICafeSession
     public void BuyPc(string slotId, int playerId) => Send("BuyPc", slotId);
     public void UpgradeSlot(string slotId, int playerId) => Send("UpgradeSlot", slotId);
     public void BuyDecor(string slotId, DecorItem item, int playerId) => Send("BuyDecor", slotId, item);
+    public void BuyKitchen(KitchenItem item, int playerId) => Send("BuyKitchen", item);
 
     /// <summary>
     /// The "Next shift" button. On a server we can't start the day ourselves: we say we are ready,

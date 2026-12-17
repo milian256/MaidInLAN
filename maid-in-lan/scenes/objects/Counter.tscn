@@ -42,21 +42,21 @@ visible = false
 position = Vector2(54, 1)
 texture = ExtResource("3_icons")
 offset = Vector2(0, -38)
-hframes = 18
+hframes = 27
 
 [node name="Slot1" type="Sprite2D" parent="ReadySlots"]
 visible = false
 position = Vector2(64, 1)
 texture = ExtResource("3_icons")
 offset = Vector2(0, -38)
-hframes = 18
+hframes = 27
 
 [node name="Slot2" type="Sprite2D" parent="ReadySlots"]
 visible = false
 position = Vector2(74, 1)
 texture = ExtResource("3_icons")
 offset = Vector2(0, -38)
-hframes = 18
+hframes = 27
 
 [node name="Footprint" type="CollisionPolygon2D" parent="."]
 polygon = PackedVector2Array(-16, -24, 80, -24, 80, 0, -16, 0)

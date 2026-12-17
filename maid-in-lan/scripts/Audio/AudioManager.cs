@@ -292,6 +292,8 @@ public partial class AudioManager : Node
         CafeEventType.StaffFired => Sfx.StaffFired,
         CafeEventType.Built => Sfx.Built,
         CafeEventType.ActionRejected => Sfx.Rejected,
+        CafeEventType.OrderNeedsHand => Sfx.OrderReady,
+        CafeEventType.MoeBonus => Sfx.GoalCompleted,
         _ => null,
     };
 

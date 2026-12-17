@@ -15,7 +15,7 @@
 | **M2** One client | Done | - |
 | **Rooms** | Done (PR #7) | Limit per IP address |
 | **M3** Two players | Mostly done | Token identity (M3-1), position sanity checks (M3-2), real interpolation for players and staff (M3-3) |
-| **M4** Day flow | Mostly done | Lobby for the first day (it starts as soon as the café opens), saves per café, AFK players. Done (PR #9): everyone-ready check with "2/3 ready" on the end-of-day screen; carried orders return to the counter on disconnect |
+| **M4** Day flow | Mostly done | Saves per café, AFK players. Done: everyone-ready check with "2/3 ready" (PR #9), a lobby before day 1, carried orders return to the counter on disconnect |
 | **M5** Internet | Mostly done | Runs as a Docker container behind Caddy with HTTPS (`ServerAddress` in `TitleScreen.cs`). Left: rate limit, server-timed repairs, distance checks, and the lag with 20 players found by the load test (`server/LoadTest`) |
 
 ## Contents
@@ -768,8 +768,9 @@ Rules (change them if you like, but write the final rules here):
 ### M4-1 Server
 
 > **Done** (PR #9): `PlayerState.IsReady`; `CafeRoom.Tick` starts the day when every human in the café is ready
-> (staff don't count, a player who leaves no longer blocks). Open: the **first** day still starts when the café is
-> created, and nobody can be skipped if they never press ready.
+> (staff don't count, a player who leaves no longer blocks). **Lobby:** a new café stays in `ShiftPhase.NotStarted`
+> until everyone is ready, then day 1 starts; the HUD reuses the end-of-day screen for it (code, *Open the café*,
+> "1/2 ready"). Open: nobody can be skipped if they never press ready.
 
 - Add `SetReady` to the interface and the simulation; the server calls `StartShift` itself.
 - The first day starts when the first player joins and is ready (or define a lobby rule; see open questions).
@@ -891,7 +892,7 @@ What is implemented (hub at `/cafe`, `CafeHub.cs` / `ServerCafeSession.cs`):
 | client → server | `CreateRoom()` → `JoinResult` | Opens a café; fails when 5 are open |
 | client → server | `JoinRoom(code)` → `JoinResult` | Case and spaces are ignored; fails for unknown, full (4) or closed cafés |
 | server → client | `JoinResult { Ok, Error, Code, PlayerId }` | The reply to the two calls above |
-| client → server | `TakeOrder(customerId)`, `PickUpOrder()`, `ServeOrder(customerId)`, `RepairEquipment(equipmentId)`, `SpendSkillPoint(skill)`, `HireStaff(candidateId)`, `FireStaff(staffId)`, `BuyPc(slotId)`, `UpgradeSlot(slotId)`, `BuyDecor(slotId, item)`, `SetReady(ready)` | **No `playerId` argument**: the server uses the one tied to the connection |
+| client → server | `TakeOrder(customerId)`, `PickUpOrder()`, `ServeOrder(customerId)`, `RepairEquipment(equipmentId)`, `SpendSkillPoint(skill)`, `HireStaff(candidateId)`, `FireStaff(staffId)`, `BuyPc(slotId)`, `UpgradeSlot(slotId)`, `BuyDecor(slotId, item)`, `BuyKitchen(item)`, `FinishByHand()`, `MoeMoeKyun()`, `SetReady(ready)` | **No `playerId` argument**: the server uses the one tied to the connection |
 | client → server | `ReportPosition(x, y)` | About 15 per second |
 | client → server | `SetMovement(isMoving, wantsToSprint)` | Only when the keys change; the server owns the stamina |
 | server → client | `Event` (`CafeEvent`) | Every event of a tick, in order, **before** that tick's snapshot. The client holds events until the next snapshot. |
@@ -949,7 +950,7 @@ Settle these early; write the answers into this file.
 
 - **Ready-check:** is a player ready automatically after spending the last skill point? Is there a timeout
   (start anyway after 2 minutes)?
-- **Lobby:** how does the first day start with an empty café? (The first player to be ready starts it?)
+- ~~**Lobby:** how does the first day start?~~ Like every other day: when everyone in the café is ready.
 - **Mid-shift join:** may a player join while a shift is running, or only between days?
 - **Last human disconnects during a shift:** pause forever, or end the shift after a grace period?
 - **Money and XP:** money belongs to the café (shared), XP to the player. Keep it like that?

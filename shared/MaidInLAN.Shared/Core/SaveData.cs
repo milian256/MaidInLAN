@@ -11,10 +11,10 @@ namespace MaidInLAN.Core;
 public class SaveData
 {
     /// <summary>Increase when the format changes, so old saves can be converted or rejected.</summary>
-    /// <summary>2: added Staff, 3: added Slots, 4: 32 px world (staff walk speeds doubled-ish).</summary>
+    /// <summary>2: added Staff, 3: added Slots, 4: 32 px world (staff walk speeds doubled-ish), 5: added Kitchen.</summary>
     public int Version { get; set; } = CurrentVersion;
 
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
     public string SavedAtUtc { get; set; } = "";
     /// <summary>The last COMPLETED day.</summary>
     public int Day { get; set; }
@@ -23,6 +23,7 @@ public class SaveData
     public List<PlayerState> Players { get; set; } = new();
     public List<StaffState> Staff { get; set; } = new();
     public List<SlotState> Slots { get; set; } = new();
+    public List<KitchenItem> Kitchen { get; set; } = new();
 }
 
 /// <summary>Converts SaveData to and from JSON text (System.Text.Json, enums written as names).</summary>

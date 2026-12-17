@@ -32,7 +32,7 @@ frame size and frame order and overwrite the PNG (then stop running the generato
 | `characters/employee.png` | 64×64 | 9 columns (0 = standing, 1–8 = walk cycle) · 4 rows per look (up, left, down, right) · looks: player 1, player 2, hired server, hired technician | feet at (32, 61) |
 | `characters/customers.png` | 64×64 | 8 rows per look: 4 walk rows, 4 sit rows (column 2 = sitting on a chair) · 5 looks (row block 4 = "pro gamer") | feet at (32, 61) |
 | `characters/shadow.png` | 32×12 | – | centre |
-| `ui/icons.png` | 16×16 | order defined in `scripts/World/Icons.cs` (`IconId`); every Sprite2D using it has `hframes = 18` | centre |
+| `ui/icons.png` | 16×16 | order defined in `scripts/World/Icons.cs` (`IconId`); every Sprite2D using it has `hframes = 27`; drawn by `make_icons()` in `tools/generate_art.py` | centre |
 | `ui/slot_marker.png`, `slot_marker_small.png` | 64×64 / 32×32 | dashed "+" outline for empty build slots | centre |
 
 ### Painting the floor in the Godot editor

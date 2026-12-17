@@ -84,7 +84,7 @@ which both the Godot project and the ASP.NET Core server reference, so the rules
   (`CustomerView.RouteFromDoor`). Keep the door column and aisles free when you change the layout.
 - **AI employees** (`Core/StaffAi.cs`, shown by `World/StaffView.cs`): every hired employee is also an
   *actor* with a `PlayerState`, and does its work by calling the **same commands** a human player uses
-  (`TakeOrder`, `PickUpOrder`, `ServeOrder`, `RepairEquipment`). Each frame an employee is *Idle* (pick the
+  (`TakeOrder`, `PickUpOrder`, `FinishByHand`, `ServeOrder`, `RepairEquipment`). Each frame an employee is *Idle* (pick the
   most urgent unclaimed task for its role), *Walking* (follow a path) or *Working* (wait, then send the
   command). A task is claimed by the employee doing it so two employees never do the same job; if a human
   finishes it first, the employee drops it and picks something else.
@@ -142,6 +142,6 @@ on every push to `main` that touches the server or `shared/`.
 | AI employees (decisions, movement, work) | `StaffAi` inside `LocalCafeSession` | Server runs `StaffAi`; clients only draw `StaffState.Position` |
 | Hiring, firing, wages | `HireStaff` / `FireStaff` commands, wages at day end | Server |
 | Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Server loads `level.json`, exported from the level by `scenes/dev/ExportLevel.tscn` (`Core/LevelData.cs`) |
-| Buildings, upgrades, furniture (`CafeState.Slots`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` commands | Server (validates money), same slots as the game thanks to `level.json` |
+| Buildings, upgrades, furniture, kitchen (`CafeState.Slots`, `CafeState.Kitchen`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` / `BuyKitchen` commands | Server (validates money), same slots as the game thanks to `level.json` |
 | Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Not saved yet; the café is gone when it closes |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available |

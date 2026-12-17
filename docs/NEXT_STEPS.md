@@ -3,8 +3,8 @@
 ## Known limitations
 
 - **Online play is still young** (details in [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md#progress)): progress is
-  not saved, the first day starts as soon as the host opens the café, a player who never presses *Next day*
-  blocks the others, and with 20 players the server lagged in the load test (cause not found yet).
+  not saved and a player who never presses ready blocks the others. The lag in the first 20-player load
+  test came from the test machine, not the server (see task 10).
   Sprinting online reacts a fraction of a second late (stamina comes from the server).
 - **Customers walk a fixed L-shaped route** (door → down → along the aisle → chair) and ignore
   furniture; there is no pathfinding. The layout keeps the door column and aisles free.
@@ -37,7 +37,9 @@
 Each task mostly touches one area, so you can work in parallel without merge conflicts.
 
 **Gameplay / rules (Core)**
-1. *New menu item:* add `Pizza` to `Menu.cs` and an icon (`IconId`, icons.png). Touches: `shared/MaidInLAN.Shared/Core/Menu.cs`, `maid-in-lan/scripts/World/Icons.cs`.
+1. *New menu item:* add `Pizza` at the end of `MenuItem` in `Menu.cs` (with the kitchen machine it `Needs`, or none), an icon
+   in `ICONS` in `tools/generate_art.py` (run `make_icons()`), `IconId` + `Icons.ForItem` + `Icons.Count`, and `hframes`
+   in the 5 scenes that use icons.png. `MenuTests` checks that every item has an entry.
 2. *Unit tests:* `tests/MaidInLAN.Tests` exists but has few rule tests. Add some for `LocalCafeSession`
    (e.g. "serving the wrong customer is rejected"). Good C# practice.
 3. *New incident type:* e.g. "customer spilled a drink" → a mess on the floor that must be cleaned.
@@ -55,8 +57,7 @@ Each task mostly touches one area, so you can work in parallel without merge con
 9. *Settings menu:* window scale and key rebinding (volume sliders already exist on the title and pause screens).
 
 **Server / multiplayer (see the [progress table](MULTIPLAYER_PLAN.md#progress))**
-10. *Lobby:* the first day starts when everyone is ready, like the days after it.
-11. *Load test on the server machine:* find out whether the lag with 20 players comes from the server
+10. *Load test on the server machine:* find out whether the lag with 20 players comes from the server
     (`server/LoadTest`, PR #10).
     A test against the live server (December 2026; 16 bots in 4 cafés that took orders, repaired and hired
     12 staff, from a computer outside the server's network) did not show server-side lag: the game server used
@@ -64,8 +65,8 @@ Each task mostly touches one area, so you can work in parallel without merge con
     took about 80 ms (95% under 112 ms). So look at the machine and the connection that run the bots first:
     20 players in one process receive about 1 MB/s of snapshots (about 5 KB, 10 times a second, per player).
     Smaller snapshots (`[JsonIgnore]` on computed properties, M0-3) would help every client.
-12. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
-13. *AFK players:* a timeout or a way to start the day without someone who never presses *Next day*.
+11. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
+12. *AFK players:* a timeout or a way to start the day without someone who never presses ready.
 
 ## Testing your changes
 
