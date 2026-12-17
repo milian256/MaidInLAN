@@ -1,8 +1,22 @@
 # Multiplayer guide for MaidInLAN
 
-> **Status:** plan only, nothing is implemented yet (a first, still empty `shared/MaidInLAN.Shared/MaidInLAN.Shared.csproj` exists).
+> **Status (December 2026):** M0 to M2 and rooms with join codes are done, M3 mostly, M4 and M5 in part.
+> The table below says what is left; each ticket also has a status line. Steps that are done are kept as a
+> record of how it was built.
 > **Audience:** two people who are fairly new to C# and networking. The two of you write the code; this
 > file explains what to build, in which order, what the words mean, and where the traps are.
+
+## Progress
+
+| Milestone | Status | Left to do |
+|---|---|---|
+| **M0** Prepare | Mostly done | M0-3 `[JsonIgnore]` + JSON round-trip test; **M0-6 level export** (the server still invents 6 PCs, so building online is mostly rejected and staff stand still) |
+| **M1** Server | Done | The bot test (M1-4) was never written |
+| **M2** One client | Done | - |
+| **Rooms** | Done (PR #7) | Limit per IP address |
+| **M3** Two players | Mostly done | Token identity (M3-1), position sanity checks (M3-2), real interpolation for players and staff (M3-3) |
+| **M4** Day flow | Started | Real ready-check (today the first player to press *Next shift* starts the day), saves per café, "waiting for" screen. Done: carried orders return to the counter on disconnect |
+| **M5** Internet | Mostly done | Runs as a Docker container behind Caddy with HTTPS (`ServerAddress` in `TitleScreen.cs`). Left: rate limit, server-timed repairs, distance checks, sprinting online |
 
 ## Contents
 
@@ -33,7 +47,7 @@ draws the *state* the server sends back.
 
 The existing code already helps a lot:
 
-- `scripts/Core/` contains the rules and has **no Godot code**, so it can be reused on the server as it is.
+- `scripts/Core/` (now `shared/MaidInLAN.Shared/Core/`) contains the rules and has **no Godot code**, so it can be reused on the server as it is.
 - `ICafeSession` is the one door between the game and the rules. Today `LocalCafeSession` stands behind
   it; later a `ServerCafeSession` (talking over the network) will stand behind it instead.
 - Commands return nothing; the game reacts when the state changes. That is exactly how network code
@@ -52,7 +66,7 @@ Decided together (December 2026):
 
 What changes in the code:
 
-| Part | Today | With rooms |
+| Part | Before | With rooms (done) |
 |---|---|---|
 | Café | One, made at startup | One per room, made on demand |
 | Tick loop and command mailbox | One of each | One per room |
@@ -61,7 +75,7 @@ What changes in the code:
 | Title screen | Connects and plays at once | **Create café** and **Join with code** |
 
 Known weak spot: because anyone may create a café, a stranger who finds the address could use up the room slots.
-Cheap protections: unguessable address, small limits, rooms that close when empty, a limit per IP address.
+Cheap protections: small limits and rooms that close when empty (both done); an unguessable address and a limit per IP address (not yet: the address is in the game's code).
 
 ### Decisions already taken
 
@@ -160,9 +174,9 @@ flowchart LR
 
     subgraph server["Server on the VPS"]
         direction TB
-        hub["<b>SignalR hub</b><br/>checks identity and password"]
+        hub["<b>SignalR hub</b><br/>rooms, player id per connection"]
         queue[("command queue")]
-        sim["<b>CafeSimulation</b><br/>today's LocalCafeSession<br/>ticked about 30 Hz"]
+        sim["<b>CafeRoom</b><br/>one LocalCafeSession per café<br/>ticked 30 Hz"]
         hub -->|enqueue| queue
         queue -->|applied each tick| sim
         sim -->|snapshots and events| hub
@@ -188,12 +202,12 @@ sequenceDiagram
     autonumber
     actor A as Player A (client)
     participant H as SignalR hub
-    participant S as CafeSimulation
+    participant S as CafeRoom
     actor B as Player B (client)
 
     Note over A,B: Join, once per connection
-    A->>H: Join (token, name, password, protocol version)
-    H-->>A: JoinResult (playerId) + first snapshot
+    A->>H: CreateRoom() or JoinRoom(code)
+    H-->>A: JoinResult (code, playerId), then snapshots
 
     Note over A,B: Playing
     loop about 15 times per second
@@ -202,12 +216,12 @@ sequenceDiagram
     A->>H: ServeOrder (customerId)
     H->>S: enqueue command for A's playerId
     S->>S: next tick: validate, change state, raise event
-    loop every 50-100 ms
+    loop every 100 ms
         S-->>H: new snapshot
         H-->>A: Snapshot
         H-->>B: Snapshot
     end
-    S-->>H: OrderServed event (reliable, with sequence number)
+    S-->>H: OrderServed event (sent before that tick's snapshot)
     H-->>A: Event, floating +$ text
     H-->>B: Event
     Note over A,B: Each client replaces its State and interpolates remote players
@@ -359,6 +373,8 @@ you can start the game and play a day.
 
 ### M0-1 Move `Core` into a shared class library (server person)
 
+> **Done** (PR #1). The library is `shared/MaidInLAN.Shared`, the solution `MaidInLAN.slnx`.
+
 *Why:* both the game and the server need the rules, and they should exist only once.
 
 An empty file `shared/MaidInLAN.Shared/MaidInLAN.Shared.csproj` already exists. **A 0-byte `.csproj` is
@@ -405,6 +421,8 @@ many files is easiest to review if it contains **only** the move.
 
 ### M0-2 Unit tests for the rules (server person)
 
+> **Started:** `tests/MaidInLAN.Tests` exists, with building and room tests. The rule tests listed below are still worth writing.
+
 *Why:* the rules will soon run on a server where you cannot click through the game. Tests are your safety
 net, and they are also the quickest way to learn how the rules behave.
 
@@ -429,6 +447,8 @@ net, and they are also the quickest way to learn how the rules behave.
 
 ### M0-3 Make the state ready for the network (server person)
 
+> **Open.** Snapshots work without it (computed properties are sent but ignored when read), so it only saves bytes.
+
 1. `CafeState` has computed properties (`Comfort`, `PrestigeLevel`, `IsNetworkDown`). Today they would be
    written into every snapshot. Mark them with `[JsonIgnore]` (from `System.Text.Json.Serialization`).
 2. Write a test that creates a busy state (run the session for a while), turns it into JSON with
@@ -438,6 +458,8 @@ net, and they are also the quickest way to learn how the rules behave.
    how often snapshots can be sent later (section 12.3).
 
 ### M0-4 Players need a position (client person)
+
+> **Done** for the position (`PlayerState.Position`, `ReportPosition`). There is no facing field: `RemotePlayerView` works out the direction from the movement. Instead of an `IsLocal` switch, other players are drawn by a separate `RemotePlayerView`.
 
 Other players must be drawn where they really are, so the state needs to know.
 
@@ -452,6 +474,8 @@ Other players must be drawn where they really are, so the state needs to know.
 
 ### M0-5 Every command needs to know who sent it (server person)
 
+> **Done** (PR #2).
+
 Look at `LocalCafeSession.HireStaff`, `FireStaff`, `BuyPc`, `UpgradeSlot`, `BuyDecor`: they take **no
 player id**, and every rejection message is hard-coded to player 1 (`Reject(1, ...)`). In multiplayer a
 "not enough money" message would always go to player 1.
@@ -463,6 +487,8 @@ player id**, and every rejection message is hard-coded to player 1 (`Reject(1, .
 3. Run tests and the smoke test.
 
 ### M0-6 Export the level to JSON (client person; the hardest ticket of M0)
+
+> **Open, and now the most important missing piece:** until it is done, `CafeRoom` invents slots `pc1`…`pc6` and has no `Layout`.
 
 *Why:* the server has no Godot, so it cannot read `Cafe.tscn`. But the rules need to know which PC spots
 exist (`SlotInfo`) and where staff can walk (`CafeLayout`, `NavGrid`). Today `GameManager._Ready` and
@@ -506,10 +532,14 @@ that file.
 
 ### M1-1 Agree the protocol (both, ~1 hour)
 
+> **Done**, but simpler than planned: the hub methods themselves are the protocol (see 12.1). The only shared message type is `Core/JoinResult.cs`; there is no `Protocol/` folder.
+
 Sit down together and decide the message names and fields in section 12.1. Put them as `record`s in
 `shared/MaidInLAN.Shared/Protocol/`. They are the contract: changing them later means both of you change code.
 
 ### M1-2 The server project (server person)
+
+> **Done** (PR #3).
 
 ```bash
 dotnet new web -n MaidInLAN.Server -o server/MaidInLAN.Server
@@ -525,6 +555,8 @@ Start it with `dotnet run --project server/MaidInLAN.Server`.
 
 ### M1-3 The tick loop (server person)
 
+> **Done:** `RoomService` (the `BackgroundService`) ticks every `CafeRoom` with a fixed 1/30 s. `LocalCafeSession` was not renamed.
+
 1. Create a `CafeHost`-style class that owns **one** simulation: it loads `level.json` (add it to the
    server project and set *Copy to output directory*), builds the `SlotInfo` list and `Layout`, and creates the
    simulation (`LocalCafeSession`; rename it to `CafeSimulation` once your tests exist, then rename is safe).
@@ -536,6 +568,8 @@ Start it with `dotnet run --project server/MaidInLAN.Server`.
 4. First checks: log "Day 1 started" and customer spawns with the normal `ILogger`.
 
 ### M1-4 A bot that plays (server person)
+
+> **Open.** `server/TestClient` is a console client that can create or join a café and prints events, but there is no automated bot test.
 
 Before any networking, prove the server logic works: a test that creates the simulation, loops
 `Update(1.0/30)` for 180 simulated seconds (this runs in milliseconds, not minutes) and uses the same
@@ -558,6 +592,8 @@ needs something. The existing `SmokeTest.cs` in the game is a good template for 
 
 ### M2-1 The hub (server person)
 
+> **Done** (`CafeHub.cs`). JSON uses the default settings on both sides, so enums travel as numbers (not strings as suggested in step 7). Events are sent before the snapshot of the same tick; there is no sequence number.
+
 1. Add SignalR (`builder.Services.AddSignalR()`) and map a hub class that inherits from `Hub`
    (`app.MapHub<CafeHub>("/cafe")`; look up the exact usage in the SignalR tutorial).
 2. For every command in the protocol, add a hub method with the same name and parameters.
@@ -573,6 +609,8 @@ needs something. The existing `SmokeTest.cs` in the game is a good template for 
    `AddJsonProtocol`. Mismatched settings are a classic "it connects but nothing works" bug.
 
 ### M2-2 `ServerCafeSession` (client person)
+
+> **Done** (`scripts/Game/ServerCafeSession.cs`).
 
 1. Add the SignalR client package to the game project:
    ```bash
@@ -591,6 +629,8 @@ needs something. The existing `SmokeTest.cs` in the game is a good template for 
    `.Result` or `.Wait()`; it can freeze the game.
 
 ### M2-3 Connect screen and starting the game (client person)
+
+> **Done**, with rooms: **Host online café** / **Join with code** on the title screen. The server address is fixed in `TitleScreen.cs`; set `MAID_SERVER=localhost:5009` to use a local server. The property is called `GameManager.ServerSession`.
 
 1. `TitleScreen` gets a **Join server** button with fields for address and name. The existing pattern
    `GameManager.SaveToLoad` (set by the title screen before `Main` loads) is the model: add something like
@@ -617,6 +657,8 @@ HUD comes from the server.
 
 ### M3-1 Identity (server person)
 
+> **Open.** Today each connection simply gets the next number in its room (numbers are never reused), and XP is lost when you leave. There is no password, by decision (see Rooms).
+
 1. On `Join` the client sends a **token** (a `Guid` it generated once and stores in a local file) and a name.
 2. The server looks up that token: known → give back the same `PlayerState` (XP and skills are kept);
    unknown → create a new one with the next free id.
@@ -626,12 +668,16 @@ HUD comes from the server.
 
 ### M3-2 Positions (both)
 
+> **Done** apart from step 1's sanity checks: the client sends its position about 15 times per second; the server stores it without checking.
+
 1. Server: when `ReportPosition` arrives, store it in the player's `PlayerState`. Clamp or reject absurd
    numbers (a position outside the café, or a jump of 500 px in one message).
 2. Client: send your position about 15 times per second, not every frame. Sending only when it changed is
    a nice bonus.
 
 ### M3-3 Remote players on screen (client person)
+
+> **Mostly done:** `CafeWorld` creates and removes a `RemotePlayerView` per other player. It glides towards the newest position (`Lerp`) instead of buffering snapshots 100 ms in the past, and staff (`StaffView`) still jump from snapshot to snapshot.
 
 1. Whenever a snapshot contains a player id that has no `Player` node yet (and isn't you), instantiate
    `Player.tscn` with `IsLocal = false`, give it a different `Look`, and remove it when the id disappears.
@@ -642,6 +688,8 @@ HUD comes from the server.
 3. The local player is never moved by the server. Your own position is yours.
 
 ### M3-4 Conflicts (server person)
+
+> **Works** by design (one mailbox per café); no tests for it yet.
 
 Because all commands pass through one queue, the first one wins and the second gets an `ActionRejected`
 event ("Nothing is ready yet.", "Your hands are full."). Test the cases: two players press E on the same
@@ -689,11 +737,15 @@ Rules (change them if you like, but write the final rules here):
 
 ### M4-1 Server
 
+> **Temporary rule in place:** `SetReady(true)` from *any* player starts the next day (`CafeHub.SetReady`); the client's *Next shift* button sends it. The everyone-ready check is open.
+
 - Add `SetReady` to the interface and the simulation; the server calls `StartShift` itself.
 - The first day starts when the first player joins and is ready (or define a lobby rule; see open questions).
 - Remove `GameManager.StartNextShift` direct `Session.StartShift()` use on the client; the button becomes "Ready".
 
 ### M4-2 Disconnects
+
+> **Partly done:** `LocalCafeSession.RemovePlayer` puts a carried order back on the counter. Keeping `PlayerState` needs tokens (M3-1). An empty café keeps ticking for 3 minutes, then closes.
 
 - A disconnected player's **carried order** goes back to the counter (`OrderStatus.Ready`, no carrier), otherwise
   the customer waits forever.
@@ -703,6 +755,8 @@ Rules (change them if you like, but write the final rules here):
 
 ### M4-3 Saves
 
+> **Open.** Rooms close when empty, so saves would have to be per code or per host; see open questions.
+
 - `SaveData` already exists. The server writes it at the end of each day into a file in its own folder
   (`saves/cafe.json`). Write to a temporary file and then rename it, so a crash while writing never destroys the
   save.
@@ -710,6 +764,8 @@ Rules (change them if you like, but write the final rules here):
 - Back the folder up before the first real play session.
 
 ### M4-4 Client screens
+
+> **Partly done:** the HUD shows the café code, and a lost connection shows a message. "Waiting for…" needs the ready-check.
 
 Show "Waiting for: Anna, Ben" on the summary screen, who is online, and a clear message when you are
 disconnected.
@@ -724,6 +780,8 @@ days, and the next start continues from the save.
 **Goal:** the server runs 24/7 on a rented machine, secured well enough for two friends.
 
 ### 11.1 Security basics (do these before the port is open to the world)
+
+> **Status:** encryption (HTTPS via Caddy) and caps (5 cafés, 4 players) are done; identity comes from the connection. No password, by decision. Rate limit, distance checks and turning off debug commands are open (the server has no debug hub methods, so that one is fine).
 
 | Measure | How |
 |---|---|
@@ -747,6 +805,8 @@ snapshots per second (10 Hz is fine); switch SignalR to the **MessagePack** prot
 sides); send only what changed.
 
 ### 11.4 Deploying (outline)
+
+> **Done differently:** the server runs as a **Docker container** (`Dockerfile`, image built and pushed to `ghcr.io` by `.github/workflows/server-image.yml` on every push to `main` that touches the server) on the NeoRun-managed machine behind Caddy. The systemd outline below is the alternative without Docker.
 
 1. Rent a small Linux VPS (Ubuntu). Set up an SSH key; disable password logins.
 2. Open only the ports you need in the firewall: **22** (SSH), **80** and **443** (Caddy). The server itself
@@ -789,32 +849,35 @@ messages ("server full", "wrong password", "update your game").
 
 ## 12. Reference
 
-### 12.1 Protocol sketch (agree and finalise at the start of M1)
+### 12.1 Protocol
+
+What is implemented (hub at `/cafe`, `CafeHub.cs` / `ServerCafeSession.cs`):
 
 | Direction | Message | Notes |
 |---|---|---|
-| client → server | `Join { Token, Name, ProtocolVersion, Password }` | `Token` is a GUID the client stores locally, so a returning player gets their `PlayerState` back |
-| server → client | `JoinResult { PlayerId, Accepted, Reason }`, then the first snapshot | |
-| client → server | `TakeOrder`, `PickUpOrder`, `ServeOrder`, `RepairEquipment`, `SpendSkillPoint`, `HireStaff`, `FireStaff`, `BuyPc`, `UpgradeSlot`, `BuyDecor`, `SetReady` | **no `playerId` field**: the server uses the one tied to the connection |
-| client → server | `ReportPosition { X, Y, Facing, IsMoving, WantsToSprint }` | about 15 per second, the latest wins |
-| server → client | `Snapshot { Tick, CafeState }` | 10 to 20 per second, the whole state at first |
-| server → client | `Event { Seq, CafeEvent }` | must not be lost, so each has a sequence number |
+| client → server | `CreateRoom()` → `JoinResult` | Opens a café; fails when 5 are open |
+| client → server | `JoinRoom(code)` → `JoinResult` | Case and spaces are ignored; fails for unknown, full (4) or closed cafés |
+| server → client | `JoinResult { Ok, Error, Code, PlayerId }` | The reply to the two calls above |
+| client → server | `TakeOrder(customerId)`, `PickUpOrder()`, `ServeOrder(customerId)`, `RepairEquipment(equipmentId)`, `SpendSkillPoint(skill)`, `HireStaff(candidateId)`, `FireStaff(staffId)`, `BuyPc(slotId)`, `UpgradeSlot(slotId)`, `BuyDecor(slotId, item)`, `SetReady(ready)` | **No `playerId` argument**: the server uses the one tied to the connection |
+| client → server | `ReportPosition(x, y)` | About 15 per second |
+| server → client | `Event` (`CafeEvent`) | Every event of a tick, in order, **before** that tick's snapshot. The client holds events until the next snapshot. |
+| server → client | `Snapshot` (`CafeState`) | 10 per second (every 3rd tick), the whole state |
 
-`ProtocolVersion` is a number you raise whenever the messages change. The server rejects older clients with
-the message "update your game".
+Planned but not built: a `ProtocolVersion` check ("update your game"), a join token (M3-1), sending
+`IsMoving` / `WantsToSprint` with the position so sprinting works online.
 
 ### 12.2 Things in the current code that matter
 
-1. **The server cannot read the level** → M0-6.
+1. **The server cannot read the level** → M0-6 (still open).
 2. **Commands carry a player id** → the network layer must overwrite it with the connection's id.
-3. **Five commands have no player id** (`HireStaff`, …) → M0-5.
-4. **`PlayerState` has no position or facing** → M0-4.
+3. ~~**Five commands have no player id**~~ → fixed in M0-5.
+4. ~~**`PlayerState` has no position**~~ → added in M0-4 (no facing; not needed so far).
 5. **Godot main thread rule** → section 4.5.
 6. **`GameManager` casts the session to `LocalCafeSession`** for layout, saving and debug keys. These are already
    guarded with `LocalSession != null`, so with a `ServerCafeSession` they switch off by themselves. Saving and
    layout become the server's job.
 7. **`CafeState` computed properties** → `[JsonIgnore]` (M0-3).
-8. **`GameManager.StartNextShift` calls `Session.StartShift()`** → becomes `SetReady` (M4).
+8. **`GameManager.StartNextShift` calls `Session.StartShift()`** → `ServerCafeSession.StartShift` sends `SetReady(true)`, so the button already works online.
 9. **Per-player progress:** `SaveData.Players` holds XP and skill points per player id → token mapping (M3-1).
 10. **Shared rules must match on both sides:** `ShiftRules`, `BuildCatalog` and friends are used by client
     and server, so check the protocol version on join.
@@ -836,11 +899,11 @@ the message "update your game".
 
 | Kind | Tool | What it covers |
 |---|---|---|
-| **Unit tests** | xUnit, `dotnet test` | Rules (`LocalCafeSession`), JSON round trip, level loader |
+| **Unit tests** | xUnit, `dotnet test` | Rooms (`RoomTests`) and building (`BuildingTests`) today; later more rules, JSON round trip, level loader |
 | **Bot test** | xUnit | The simulation plays a day by using commands, fast |
 | **Smoke test** | existing `SmokeTest.tscn` | The Godot side with the local session |
 | **Manual two-window test** | Godot "Customize Run Instances" | Real play, positions, conflicts |
-| **Dedicated bot client** | a console program using the SignalR client | Server under load; several bots join and play |
+| **Dedicated bot client** | `server/TestClient` (creates or joins a café, prints events) | Grow it into bots that play, to test the server under load |
 
 Write a test whenever you fix a bug. A bug that was fixed once and has a test does not come back unnoticed.
 

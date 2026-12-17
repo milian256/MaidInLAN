@@ -1,10 +1,13 @@
 # Server changes the client is waiting for
 
+> **Status: done.** All three changes below are in the server (`RoomService.cs` sends `"Event"` before the
+> snapshot; `CafeHub.cs` has the commands and `SetReady`). This file is kept as a record. The code
+> snippets refer to `CafeService.cs`, which was later replaced by `CafeRoom` / `RoomService` for rooms.
+> The "known gaps" at the end are tracked in [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md#progress); the
+> third one is fixed (a leaving player's order goes back to the counter).
+>
 > **From:** the client side (branch `m2-server-session`)
 > **For:** the server person
-> **Status:** the client is finished and works against today's server. Until these changes are made,
-> the new client features simply do nothing: the server ignores the commands it doesn't know, and no
-> events arrive. Nothing crashes.
 
 The client's `ServerCafeSession` (`maid-in-lan/scripts/Game/ServerCafeSession.cs`) now expects the
 messages below. All of them were tried on a throwaway copy of the server with exactly the code shown
