@@ -71,13 +71,15 @@ public class CafeHub(RoomManager rooms) : Hub
     public void UpgradeSlot(string slotId) => Do((s, me) => s.UpgradeSlot(slotId, me));
     public void BuyDecor(string slotId, DecorItem item) => Do((s, me) => s.BuyDecor(slotId, item, me));
 
-    // For now the first player who presses "Next shift" starts the day (everyone-ready comes in M4).
-    public void SetReady(bool ready)
+    // "Next day": the day starts when everybody in the café has pressed it. (Ready can be taken back.)
+    public void SetReady(bool ready) => Do((s, me) => ((LocalCafeSession)s).SetReady(me, ready));
+
+    // What the player's keys say: walking? holding sprint? The server works out the stamina itself.
+    public void SetMovement(bool isMoving, bool wantsToSprint)
     {
-        if (!ready) return;
-        Do((s, me) =>
-        {
-            if (s.State.Phase == ShiftPhase.Ended) s.StartShift();
-        });
+        var room = Room;
+        if (room == null) return;
+        int me = PlayerId;
+        room.Enqueue(_ => room.SetInput(me, isMoving, wantsToSprint));
     }
 }
