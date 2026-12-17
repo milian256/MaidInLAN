@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using MaidInLAN.Audio;
 using MaidInLAN.Core;
@@ -35,6 +36,7 @@ public partial class Player : CharacterBody2D
 	private ColorRect _staminaFill;
 	private CpuParticles2D _sprintDust;
 	private Footsteps _footsteps;
+	private CollisionShape2D _body;
 
 	private IInteractable _holdTarget;
 	private float _holdTime;
@@ -58,12 +60,14 @@ public partial class Player : CharacterBody2D
 		_staminaFill = GetNode<ColorRect>("StaminaBar/Fill");
 		_sprintDust = GetNode<CpuParticles2D>("SprintDust");
 		_footsteps = Footsteps.Attach(this, volumeDb: -6f);
+		_body = GetNode<CollisionShape2D>("Body");
 	}
 
 	public override void _PhysicsProcess(double delta)
 	{
 		var session = GameManager.Instance?.Session;
 		bool shiftRunning = session?.State.Phase == ShiftPhase.Running;
+		StepOutOfNewFurniture();
 
 		Vector2 input = Vector2.Zero;
 		if (shiftRunning && !IsHolding)
@@ -92,6 +96,48 @@ public partial class Player : CharacterBody2D
 		if (shiftRunning) HandleInteractInput((float)delta);
 		else CancelHold();
 		UpdatePrompt();
+	}
+
+	// ------------------------------------------------------------------ built on top of us
+
+	/// <summary>
+	/// A PC or a piece of furniture can be built on the spot where we stand (by us, or online by a friend).
+	/// Its collision then appears around us and MoveAndSlide can't get us out, so we step to the nearest
+	/// free floor cell. Walking never gets us inside furniture, so this only happens after building.
+	/// </summary>
+	private void StepOutOfNewFurniture()
+	{
+		if (!IsInsideFurniture(GlobalPosition)) return;
+
+		Node node = GetParent();
+		while (node != null && node is not CafeWorld) node = node.GetParent();
+		if (node is not CafeWorld cafe) return;
+
+		// The walking grid of the café as it is built right now (furniture cells are not walkable).
+		var grid = cafe.BuildLayout().Grid;
+		var here = GlobalPosition;
+		var free = Enumerable.Range(0, grid.Width * grid.Height)
+			.Select(i => (X: i % grid.Width, Y: i / grid.Width))
+			.Where(c => grid.IsWalkable(c.X, c.Y))
+			.Select(c => cafe.ToGlobal(new Vector2(grid.CenterOf(c.X, c.Y).X, grid.CenterOf(c.X, c.Y).Y)))
+			.OrderBy(p => p.DistanceSquaredTo(here))
+			.FirstOrDefault(p => !IsInsideFurniture(p), here);
+		GlobalPosition = free;
+	}
+
+	/// <summary>Would our body overlap a built PC or piece of furniture at this point? (Walls don't count.)</summary>
+	private bool IsInsideFurniture(Vector2 at)
+	{
+		var query = new PhysicsShapeQueryParameters2D
+		{
+			Shape = _body.Shape,
+			Transform = new Transform2D(_body.GlobalRotation, at + (_body.GlobalPosition - GlobalPosition)),
+			CollisionMask = CollisionMask,
+			Exclude = new Godot.Collections.Array<Rid> { GetRid() },
+		};
+		foreach (var hit in GetWorld2D().DirectSpaceState.IntersectShape(query, 8))
+			if (hit["collider"].AsGodotObject() is ComputerStation or DecorSlot) return true;
+		return false;
 	}
 
 	// ------------------------------------------------------------------ interaction
