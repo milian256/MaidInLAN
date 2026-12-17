@@ -1,5 +1,8 @@
 # Assets and licences
 
+Our own code, art, text and diagrams are under the [MIT licence](../LICENSE). The third-party
+assets below keep their own licences.
+
 | Asset | Source | Licence |
 |---|---|---|
 | `maid-in-lan/art/characters/employee.png`, `customers.png` | Layers of the [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator), recoloured and stacked by `tools/build_characters.py` | **OGA-BY 3.0 / CC0** - attribution required, all authors listed in [CREDITS.md](CREDITS.md) |
