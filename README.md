@@ -171,15 +171,20 @@ F3 crash router · F4 make a customer order now · F5 end the day. All café eve
 
 | Preset | Output | Send |
 |---|---|---|
-| Windows Desktop | `build/windows/MaidInLAN.exe` + `data_MaidInLAN_windows_x86_64/` | zip the whole `build/windows` folder |
-| Linux | `build/linux/MaidInLAN.x86_64` + `data_MaidInLAN_linuxbsd_x86_64/` | zip the whole `build/linux` folder |
-| macOS | `build/macos/MaidInLAN.zip` (universal: Intel + Apple Silicon) | the zip as it is |
+| Windows Desktop | `build/windows/MaidInLAN.exe` + `data_MaidInLAN_windows_x86_64/` (about 110 MB) | zip the whole `build/windows` folder |
+| Linux | `build/linux/MaidInLAN.x86_64` + `data_MaidInLAN_linuxbsd_x86_64/` (about 75 MB) | zip the whole `build/linux` folder |
+| macOS | `build/macos/MaidInLAN.zip` (universal: Intel + Apple Silicon, about 130 MB) | the zip as it is |
 
 - Once: install the **.NET export templates** for exactly this Godot version (editor: *Editor → Manage Export
   Templates → Download and Install*). The C# game needs the `mono` templates, not the normal ones.
 - Export in the editor (*Project → Export… → Export All*) or from a terminal:
   `godot --headless --path maid-in-lan --export-release "Linux" ../build/linux/MaidInLAN.x86_64`
-  (`"Windows Desktop"`, `"macOS"` likewise). All three can be built on Linux.
+  (`"Windows Desktop"`, `"macOS"` likewise). All three can be built on Linux. Create the `build/<platform>/` folder
+  first, or Godot says "The given export path doesn't exist".
+- The first export of each platform downloads its .NET runtime files (needs internet). If an export seems to hang for
+  minutes, stop it and run it again.
+- `project.godot` sets `dotnet/project/solution_directory=".."`: Godot needs the solution (`MaidInLAN.slnx` in the
+  repository root) to put the C# code into the export. Without it the export "succeeds" but the game has no code.
 - C# games keep their .NET files in the `data_…` folder next to the program, so always share the folder, not just the program.
 - **macOS:** the app is only ad-hoc signed (no Apple developer account), so macOS blocks it at first. Players
   right-click the app → *Open* → *Open*, or allow it under *System Settings → Privacy & Security*.

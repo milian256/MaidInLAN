@@ -37,6 +37,7 @@ window/stretch/aspect="expand"
 [dotnet]
 
 project/assembly_name="MaidInLAN"
+project/solution_directory=".."
 
 [gui]
 
@@ -104,6 +105,7 @@ pause={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
