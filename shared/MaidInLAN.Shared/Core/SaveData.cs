@@ -11,10 +11,11 @@ namespace MaidInLAN.Core;
 public class SaveData
 {
     /// <summary>Increase when the format changes, so old saves can be converted or rejected.</summary>
-    /// <summary>2: added Staff, 3: added Slots, 4: 32 px world (staff walk speeds doubled-ish), 5: added Kitchen.</summary>
+    /// <summary>2: added Staff, 3: added Slots, 4: 32 px world (staff walk speeds doubled-ish), 5: added Kitchen,
+    /// 6: added PlayerTokens.</summary>
     public int Version { get; set; } = CurrentVersion;
 
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
     public string SavedAtUtc { get; set; } = "";
     /// <summary>The last COMPLETED day.</summary>
     public int Day { get; set; }
@@ -24,6 +25,13 @@ public class SaveData
     public List<StaffState> Staff { get; set; } = new();
     public List<SlotState> Slots { get; set; } = new();
     public List<KitchenItem> Kitchen { get; set; } = new();
+
+    /// <summary>
+    /// Online cafés only: which player number belongs to which player, so everybody gets their own
+    /// XP and skills back when the host opens the café again. Key = SHA-256 of the player's secret token
+    /// (never the token itself, so the host can't pretend to be someone else), value = player id.
+    /// </summary>
+    public Dictionary<string, int> PlayerTokens { get; set; } = new();
 }
 
 /// <summary>Converts SaveData to and from JSON text (System.Text.Json, enums written as names).</summary>

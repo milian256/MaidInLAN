@@ -8,36 +8,56 @@ public class CafeHub(RoomManager rooms) : Hub
     private int PlayerId => Context.Items.TryGetValue("playerId", out var id) ? (int)id! : 0;
 
     // ---- Kahoot style: host a new café, or join one with its code ----
+    // token: a secret the game generated once and keeps. The same token gets the same player back
+    // (XP and skills) when you rejoin after a disconnect, or when the host opens a saved café again.
 
-    public async Task<JoinResult> CreateRoom()
+    public async Task<JoinResult> CreateRoom(string token)
     {
         if (Room != null) return JoinResult.Fail("You are already in a café.");
 
         var room = rooms.Create(DateTime.UtcNow);
         if (room == null) return JoinResult.Fail("The server is full right now. Try again in a few minutes.");
 
-        return await Enter(room);
+        return await Enter(room, token);
     }
 
-    public async Task<JoinResult> JoinRoom(string code)
+    /// <summary>Opens a café the host saved earlier (their game got it from "CafeSaved"). It gets a new code.</summary>
+    public async Task<JoinResult> HostSavedCafe(string token, SaveData save)
+    {
+        if (Room != null) return JoinResult.Fail("You are already in a café.");
+        if (save == null || save.Version > SaveData.CurrentVersion)
+            return JoinResult.Fail("That save is from a newer version of the game.");
+
+        var room = rooms.Create(DateTime.UtcNow, save);
+        if (room == null) return JoinResult.Fail("The server is full right now. Try again in a few minutes.");
+
+        return await Enter(room, token);
+    }
+
+    public async Task<JoinResult> JoinRoom(string code, string token)
     {
         if (Room != null) return JoinResult.Fail("You are already in a café.");
 
         var room = rooms.Find(code);
-        if (room == null) return JoinResult.Fail("There is no café with that code.");
+        if (room == null) return JoinResult.Fail("There is no café with that code. It closes 3 minutes after everyone has left.");
 
-        return await Enter(room);
+        return await Enter(room, token);
     }
 
-    private async Task<JoinResult> Enter(CafeRoom room)
+    private async Task<JoinResult> Enter(CafeRoom room, string token)
     {
-        var result = room.TryAddPlayer(Context.ConnectionId);
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 100) return JoinResult.Fail("Your game sent no player id. Update the game.");
+
+        var result = room.TryAddPlayer(Context.ConnectionId, token);
         if (!result.Ok) return result;
 
         Context.Items["room"] = room;
         Context.Items["playerId"] = result.PlayerId;
         // A group = everybody in this room. Snapshots and events go to the group, not to everyone.
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
+
+        // The host was away when a day ended: give them the save now.
+        if (room.IsHost(token) && room.LatestSave is { } save) await Clients.Caller.SendAsync("CafeSaved", save);
         return result;
     }
 

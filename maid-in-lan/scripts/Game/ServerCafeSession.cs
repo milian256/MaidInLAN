@@ -18,6 +18,7 @@ namespace MaidInLAN.Game;
 /// Messages the server must send (see docs/SERVER_CHANGES_FOR_CLIENT.md):
 ///   "Snapshot" (CafeState) - the whole café, several times a second
 ///   "Event"    (CafeEvent) - one-off things that happened, in order, BEFORE the snapshot that contains them
+///   "CafeSaved" (SaveData) - only to the host, at the end of every day: we keep it so the café can be opened again
 /// </summary>
 public class ServerCafeSession : ICafeSession
 {
@@ -33,6 +34,8 @@ public class ServerCafeSession : ICafeSession
     /// <summary>The 4-letter code of the café we are in (shown in the HUD so friends can join).</summary>
     public string RoomCode { get; }
     public bool IsConnected { get; private set; } = true;
+    /// <summary>The day of the last save the server sent us (we are the host), or 0 if none yet.</summary>
+    public int SavedDay { get; private set; }
 
     public CafeState State { get; private set; }
     public event Action<CafeEvent> EventRaised;
@@ -50,6 +53,7 @@ public class ServerCafeSession : ICafeSession
         // These run on a network thread, so they only fill the inbox...
         _connection.On<CafeState>("Snapshot", state => _inbox.Enqueue(state));
         _connection.On<CafeEvent>("Event", e => _inbox.Enqueue(e));
+        _connection.On<SaveData>("CafeSaved", save => _inbox.Enqueue(save));
         _connection.Closed += error =>
         {
             _inbox.Enqueue(new ConnectionClosed(error?.Message ?? "The server closed the connection."));
@@ -74,6 +78,11 @@ public class ServerCafeSession : ICafeSession
 
                 case CafeEvent e:
                     _heldEvents.Add(e);
+                    break;
+
+                case SaveData save: // we host this café: keep it, so it can be opened again from the title screen
+                    SaveSystem.Save(save, SaveSystem.OnlineSavePath);
+                    SavedDay = save.Day;
                     break;
 
                 case ConnectionClosed closed when IsConnected && !_left:

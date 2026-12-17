@@ -13,7 +13,7 @@ connection.On<CafeEvent>("Event", e => Console.WriteLine($"{e.Message} (customer
 string lastLine = "";
 connection.On<CafeState>("Snapshot", state =>
 {
-    var humans = state.Players.Where(p => p.Id < StaffRules.FirstStaffActorId).ToList();
+    var humans = state.Players.Where(p => p.Id < StaffRules.FirstStaffActorId && !p.IsAway).ToList();
     string line = $"[day {state.Day}, {state.Phase}] ready {humans.Count(p => p.IsReady)}/{humans.Count}, staff {state.Staff.Count}";
     if (line != lastLine) Console.WriteLine(line);
     lastLine = line;
@@ -22,8 +22,8 @@ connection.On<CafeState>("Snapshot", state =>
 await connection.StartAsync();
 
 var result = rest.Length > 1 && rest[0] == "join"
-    ? await connection.InvokeAsync<JoinResult>("JoinRoom", rest[1])
-    : await connection.InvokeAsync<JoinResult>("CreateRoom");
+    ? await connection.InvokeAsync<JoinResult>("JoinRoom", rest[1], Guid.NewGuid().ToString())
+    : await connection.InvokeAsync<JoinResult>("CreateRoom", Guid.NewGuid().ToString());
 
 if (!result.Ok)
 {

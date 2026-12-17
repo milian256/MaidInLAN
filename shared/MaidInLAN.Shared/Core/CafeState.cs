@@ -104,6 +104,12 @@ public class PlayerState
     public bool IsReady { get; set; }
 
     /// <summary>
+    /// Multiplayer: the player left or lost the connection. They stay in the café (with their XP and skills)
+    /// so they get the same player back when they rejoin, but they are not drawn and don't count for "ready".
+    /// </summary>
+    public bool IsAway { get; set; }
+
+    /// <summary>
     /// Just served a maid-café speciality (MenuEntry.Moe) to this customer: while MoeTimeLeft runs,
     /// the player can say "Moe moe kyun!" there for a bonus (see LocalCafeSession.MoeMoeKyun).
     /// </summary>

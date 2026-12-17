@@ -265,24 +265,36 @@ public class LocalCafeSession : ICafeSession
         if (player != null) player.IsReady = ready;
     }
 
+    /// <summary>A player joins, or comes back (a player who was away gets their old state back).</summary>
     public void AddPlayer(int id)
     {
-        if (State.GetPlayer(id) == null)
+        var player = State.GetPlayer(id);
+        if (player == null)
             State.Players.Add(new PlayerState { Id = id, Name = $"Player {id}" });
+        else
+            player.IsAway = false;
     }
 
-    public void RemovePlayer(int id)
+    /// <summary>
+    /// A player left or lost the connection. They stay in the state (marked away) so they can rejoin
+    /// with their XP and skills; anything they were carrying goes back to the counter.
+    /// </summary>
+    public void SetAway(int id)
     {
         var player = State.GetPlayer(id);
         if (player == null) return;
 
-        // Anything they were carrying goes back to the counter
         if (player.CarriedOrderId is int orderId && State.GetOrder(orderId) is { } order)
         {
             order.Status = OrderStatus.Ready;
             order.CarriedByPlayerId = null;
         }
-        State.Players.Remove(player);
+        player.CarriedOrderId = null;
+        player.IsAway = true;
+        player.IsReady = false;
+        player.IsSprinting = false;
+        player.MoeCustomerId = null;
+        player.MoeTimeLeft = 0;
     }
 
     public void ReportPosition(int playerId, Point2 position)

@@ -115,7 +115,7 @@ is still missing, is [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md). In short:
 | Rooms | `RoomManager.cs` | Open cafés by 4-letter code (no `I`/`O`); max 5; closes cafés empty for 3 minutes |
 | One café | `CafeRoom.cs` | Owns one `LocalCafeSession`, a command mailbox (`ConcurrentQueue`) and the players (max 4). No SignalR code, so it is unit-tested (`tests/MaidInLAN.Tests/RoomTests.cs`) |
 | Tick loop | `RoomService.cs` | `BackgroundService`: ticks every café at 30 Hz with a fixed delta, sends its events, then every 3rd tick a snapshot, to the café's SignalR group |
-| Hub | `CafeHub.cs` | `CreateRoom()` / `JoinRoom(code)` return a `JoinResult`; command methods only enqueue, with the player id taken from the connection |
+| Hub | `CafeHub.cs` | `CreateRoom(token)` / `JoinRoom(code, token)` / `HostSavedCafe(token, save)` return a `JoinResult`; command methods only enqueue, with the player id taken from the connection |
 
 On the client, `TitleScreen` connects, creates or joins a room, waits for the first snapshot and hands a
 `ServerCafeSession` to `GameManager` (`GameManager.ServerSession`). `ServerCafeSession` sends commands and
@@ -143,5 +143,5 @@ on every push to `main` that touches the server or `shared/`.
 | Hiring, firing, wages | `HireStaff` / `FireStaff` commands, wages at day end | Server |
 | Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Server loads `level.json`, exported from the level by `scenes/dev/ExportLevel.tscn` (`Core/LevelData.cs`) |
 | Buildings, upgrades, furniture, kitchen (`CafeState.Slots`, `CafeState.Kitchen`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` / `BuyKitchen` commands | Server (validates money), same slots as the game thanks to `level.json` |
-| Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Not saved yet; the café is gone when it closes |
+| Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | The server sends the host a `SaveData` at the end of each day (`CafeSaved`); the host's game writes `user://online_cafe.json` |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available |

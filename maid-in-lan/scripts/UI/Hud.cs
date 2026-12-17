@@ -179,6 +179,7 @@ public partial class Hud : CanvasLayer
         UpdateEmployee(me);
         UpdateCarry(state, me);
         UpdateToast((float)delta);
+        AnnounceOnlineSave();
         if (state.Phase != _lastPhase)
         {
             _lastPhase = state.Phase;
@@ -207,7 +208,7 @@ public partial class Hud : CanvasLayer
         _readyStatus.Visible = _summary.Visible && GameManager.Instance?.Session is ServerCafeSession;
         if (!_readyStatus.Visible) return;
 
-        var humans = state.Players.Where(p => p.Id < StaffRules.FirstStaffActorId).ToList(); // not the hired staff
+        var humans = state.Players.Where(p => p.Id < StaffRules.FirstStaffActorId && !p.IsAway).ToList(); // not staff, not away
         int ready = humans.Count(p => p.IsReady);
         bool iAmReady = me?.IsReady == true;
         _readyStatus.Text = iAmReady
@@ -359,6 +360,25 @@ public partial class Hud : CanvasLayer
         if (_toastTimeLeft <= 0) _toastPanel.Visible = false;
     }
 
+    private int _announcedSavedDay;
+
+    /// <summary>We host an online café and the server just sent its save: tell the host where it went.</summary>
+    private void AnnounceOnlineSave()
+    {
+        if (GameManager.Instance?.Session is not ServerCafeSession { SavedDay: > 0 } online) return;
+        if (online.SavedDay == _announcedSavedDay) return;
+        _announcedSavedDay = online.SavedDay;
+        ShowToast("Café saved on your PC. Open it again with \"Host saved online café\".");
+    }
+
+    private void ShowToast(string text)
+    {
+        _toast.Text = text;
+        _toastPanel.Visible = true;
+        _toastPanel.Modulate = Colors.White;
+        _toastTimeLeft = ToastSeconds;
+    }
+
     private void OnCafeEvent(CafeEvent e)
     {
         // Arrivals happen constantly - only pro gamers are worth a message.
@@ -367,10 +387,7 @@ public partial class Hud : CanvasLayer
         if (e.Type is CafeEventType.ActionRejected or CafeEventType.LevelUp &&
             e.PlayerId != GameManager.Instance.LocalPlayerId) return;
 
-        _toast.Text = e.Message;
-        _toastPanel.Visible = true;
-        _toastPanel.Modulate = Colors.White;
-        _toastTimeLeft = ToastSeconds;
+        ShowToast(e.Message);
     }
 
     // ------------------------------------------------------------------ end-of-day summary
@@ -385,13 +402,15 @@ public partial class Hud : CanvasLayer
             node.Visible = !lobby;
         _nextShiftButton.Text = lobby ? "Open the café" : "Next day";
         bool online = GameManager.Instance?.Session is ServerCafeSession;
-        GetNode<Button>("%SummaryTitleButton").Text = online ? "Leave café" : "Save & quit"; // nothing is saved online
+        // Online the host's game keeps the café (see ServerCafeSession, "CafeSaved"); leaving saves nothing extra.
+        GetNode<Button>("%SummaryTitleButton").Text = online ? "Leave café" : "Save & quit";
         if (lobby)
         {
             string code = (GameManager.Instance.Session as ServerCafeSession)?.RoomCode;
             _summaryTitle.Text = $"Café {code}";
+            string next = state.Day == 0 ? "The first day" : $"Day {state.Day + 1}"; // a saved café continues
             _summaryReason.Text = $"Friends join with the code {code}.\n" +
-                                  "The first day starts when everyone has pressed \"Open the café\".";
+                                  $"{next} starts when everyone has pressed \"Open the café\".";
             return;
         }
 

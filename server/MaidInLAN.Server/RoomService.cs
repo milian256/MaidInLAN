@@ -20,6 +20,10 @@ public class RoomService(IHubContext<CafeHub> hub, RoomManager rooms, ILogger<Ro
                     // Events first, then the snapshot: the game shows an event only after the snapshot that contains it.
                     foreach (var e in events) await group.SendAsync("Event", e, stoppingToken);
                     if (snapshotDue) await group.SendAsync("Snapshot", room.State, stoppingToken);
+
+                    // A day ended: the host's game keeps the café, so it can be opened again later.
+                    if (room.TakeSaveForHost() is var (host, save))
+                        await hub.Clients.Client(host).SendAsync("CafeSaved", save, stoppingToken);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {

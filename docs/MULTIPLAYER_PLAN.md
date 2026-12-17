@@ -14,8 +14,8 @@
 | **M1** Server | Done | The bot test (M1-4) was never written |
 | **M2** One client | Done | - |
 | **Rooms** | Done (PR #7) | Limit per IP address |
-| **M3** Two players | Mostly done | Token identity (M3-1), position sanity checks (M3-2), real interpolation for players and staff (M3-3) |
-| **M4** Day flow | Mostly done | Saves per café, AFK players. Done: everyone-ready check with "2/3 ready" (PR #9), a lobby before day 1, carried orders return to the counter on disconnect |
+| **M3** Two players | Mostly done | Position sanity checks (M3-2), real interpolation for players and staff (M3-3). Done: token identity (M3-1) |
+| **M4** Day flow | Mostly done | AFK players. Done: everyone-ready check with "2/3 ready" (PR #9), a lobby before day 1, rejoin with your own player, the host keeps the café's save |
 | **M5** Internet | Mostly done | Runs as a Docker container behind Caddy with HTTPS (`ServerAddress` in `TitleScreen.cs`). Left: rate limit, server-timed repairs, distance checks, and the lag with 20 players found by the load test (`server/LoadTest`) |
 
 ## Contents
@@ -215,7 +215,7 @@ sequenceDiagram
 
     Note over A,GB: Joining, once per connection
     A->>GA: Host online café (or a code)
-    GA->>H: CreateRoom() or JoinRoom(code)
+    GA->>H: CreateRoom(token) or JoinRoom(code, token)
     H-->>GA: JoinResult (code, player id), then snapshots
 
     Note over A,GB: Playing
@@ -312,7 +312,8 @@ Rules of thumb:
 ### 4.3 Running two clients on one PC
 
 You will test a lot with two game windows. In the Godot editor use **Debug → Customize Run Instances…**
-and enable multiple instances. Start the server first (`dotnet run --project server/MaidInLAN.Server`),
+and enable multiple instances. Give the second instance the environment variable `MAID_PLAYER=2`, otherwise
+both windows use the same player token and the second takes over the first one's player (M3-1). Start the server first (`dotnet run --project server/MaidInLAN.Server`),
 then press F5.
 
 ### 4.4 Learn as you go
@@ -677,7 +678,9 @@ HUD comes from the server.
 
 ### M3-1 Identity (server person)
 
-> **Open.** Today each connection simply gets the next number in its room (numbers are never reused), and XP is lost when you leave. There is no password, by decision (see Rooms).
+> **Done:** `OnlineProfile.Token` (a GUID in `user://player_token.txt`) is sent with `CreateRoom`/`JoinRoom`/`HostSavedCafe`.
+> `CafeRoom` keeps SHA-256 hashes of the tokens: a known token gets its old player id back, a new one the next
+> free id (below 100). A rejoin while the old connection is still registered takes it over. No name, no password.
 
 1. On `Join` the client sends a **token** (a `Guid` it generated once and stores in a local file) and a name.
 2. The server looks up that token: known → give back the same `PlayerState` (XP and skills are kept);
@@ -778,7 +781,10 @@ Rules (change them if you like, but write the final rules here):
 
 ### M4-2 Disconnects
 
-> **Partly done:** `LocalCafeSession.RemovePlayer` puts a carried order back on the counter. Keeping `PlayerState` needs tokens (M3-1). An empty café keeps ticking for 3 minutes, then closes.
+> **Mostly done:** a player who leaves stays in the café marked `IsAway` (`LocalCafeSession.SetAway`): carried order
+> back on the counter, not drawn, doesn't count for "ready". Rejoining with the same token clears it. The title
+> screen remembers the last code ("Rejoin"). An empty café keeps ticking for 3 minutes, then closes. Open: pause
+> the shift when the last human leaves; automatic reconnect.
 
 - A disconnected player's **carried order** goes back to the counter (`OrderStatus.Ready`, no carrier), otherwise
   the customer waits forever.
@@ -788,7 +794,12 @@ Rules (change them if you like, but write the final rules here):
 
 ### M4-3 Saves
 
-> **Open.** Rooms close when empty, so saves would have to be per code or per host; see open questions.
+> **Done, differently:** the **host keeps the save**, the server stores nothing. At the end of every day
+> `CafeRoom` builds a `SaveData` (with `PlayerTokens`: token hash → player id) and `RoomService` sends it to the
+> host as `CafeSaved` (or `CafeHub` sends it when the host comes back). The host's game writes
+> `user://online_cafe.json`; *Host saved online café* calls `HostSavedCafe(token, save)`, which opens a new room
+> from it (new code, everybody away until they join). The server trusts the uploaded save (fine among friends).
+> The plan below (server-side saves) is kept for reference.
 
 - `SaveData` already exists. The server writes it at the end of each day into a file in its own folder
   (`saves/cafe.json`). Write to a temporary file and then rename it, so a crash while writing never destroys the
@@ -889,17 +900,19 @@ What is implemented (hub at `/cafe`, `CafeHub.cs` / `ServerCafeSession.cs`):
 
 | Direction | Message | Notes |
 |---|---|---|
-| client → server | `CreateRoom()` → `JoinResult` | Opens a café; fails when 5 are open |
-| client → server | `JoinRoom(code)` → `JoinResult` | Case and spaces are ignored; fails for unknown, full (4) or closed cafés |
+| client → server | `CreateRoom(token)` → `JoinResult` | Opens a café; fails when 5 are open. `token` = the player's secret id (M3-1) |
+| client → server | `HostSavedCafe(token, save)` → `JoinResult` | Opens a café from a `SaveData` the host kept (M4-3), with a new code |
+| client → server | `JoinRoom(code, token)` → `JoinResult` | Case and spaces are ignored; fails for unknown, full (4) or closed cafés. A known token gets its old player back |
 | server → client | `JoinResult { Ok, Error, Code, PlayerId }` | The reply to the two calls above |
 | client → server | `TakeOrder(customerId)`, `PickUpOrder()`, `ServeOrder(customerId)`, `RepairEquipment(equipmentId)`, `SpendSkillPoint(skill)`, `HireStaff(candidateId)`, `FireStaff(staffId)`, `BuyPc(slotId)`, `UpgradeSlot(slotId)`, `BuyDecor(slotId, item)`, `BuyKitchen(item)`, `FinishByHand()`, `MoeMoeKyun()`, `SetReady(ready)` | **No `playerId` argument**: the server uses the one tied to the connection |
 | client → server | `ReportPosition(x, y)` | About 15 per second |
 | client → server | `SetMovement(isMoving, wantsToSprint)` | Only when the keys change; the server owns the stamina |
 | server → client | `Event` (`CafeEvent`) | Every event of a tick, in order, **before** that tick's snapshot. The client holds events until the next snapshot. |
 | server → client | `Snapshot` (`CafeState`) | 10 per second (every 3rd tick), the whole state |
+| server → client | `CafeSaved` (`SaveData`) | Only to the host, at the end of every day (or when the host rejoins after one) |
 
 `SetReady(true)` means "ready for the next day"; `SetReady(false)` takes it back. Planned but not built: a
-`ProtocolVersion` check ("update your game") and a join token (M3-1).
+`ProtocolVersion` check ("update your game").
 
 ### 12.2 Things in the current code that matter
 
@@ -913,7 +926,7 @@ What is implemented (hub at `/cafe`, `CafeHub.cs` / `ServerCafeSession.cs`):
    layout become the server's job.
 7. **`CafeState` computed properties** → `[JsonIgnore]` (M0-3).
 8. **`GameManager.StartNextShift` calls `Session.StartShift()`** → `ServerCafeSession.StartShift` sends `SetReady(true)`, so the button already works online.
-9. **Per-player progress:** `SaveData.Players` holds XP and skill points per player id → token mapping (M3-1).
+9. ~~**Per-player progress**~~ → `SaveData.PlayerTokens` maps token hashes to player ids (M3-1).
 10. **Shared rules must match on both sides:** `ShiftRules`, `BuildCatalog` and friends are used by client
     and server, so check the protocol version on join.
 11. **Replacing the whole `State` is safe:** the views look up customers/orders by id every frame instead of

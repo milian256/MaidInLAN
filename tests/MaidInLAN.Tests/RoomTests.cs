@@ -65,16 +65,17 @@ public class RoomTests
     }
 
     [Fact]
-    public void Tick_AddsAndRemovesPlayersInTheCafe()
+    public void Tick_AddsPlayers_AndMarksPlayersWhoLeaveAsAway()
     {
         var room = new CafeRoom("ABCD", TestLevel.Get(), Start);
         var a = room.TryAddPlayer("a");
         room.Tick();
-        Assert.Contains(room.State.Players, p => p.Id == a.PlayerId);
+        Assert.False(room.State.GetPlayer(a.PlayerId).IsAway);
 
+        // They stay in the café (so they can come back with their skills), but away.
         room.RemovePlayer("a", Start);
         room.Tick();
-        Assert.DoesNotContain(room.State.Players, p => p.Id == a.PlayerId);
+        Assert.True(room.State.GetPlayer(a.PlayerId).IsAway);
     }
 
     [Fact]

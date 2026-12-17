@@ -25,8 +25,8 @@ public class RoomManager
     public IEnumerable<CafeRoom> Rooms => _rooms.Values;
     public int Count => _rooms.Count;
 
-    /// <summary>Opens a new café with a fresh code, or returns null when there are too many already.</summary>
-    public CafeRoom? Create(DateTime now)
+    /// <summary>Opens a new café (or a saved one) with a fresh code, or returns null when there are too many already.</summary>
+    public CafeRoom? Create(DateTime now, SaveData? save = null)
     {
         lock (_createLock)
         {
@@ -35,7 +35,7 @@ public class RoomManager
             string code;
             do code = NewCode(); while (_rooms.ContainsKey(code));
 
-            var room = new CafeRoom(code, _level, now);
+            var room = new CafeRoom(code, _level, now, save);
             _rooms[code] = room;
             return room;
         }

@@ -72,6 +72,7 @@ public partial class CafeWorld : Node2D
         foreach (var player in state.Players)
         {
             if (player.Id == game.LocalPlayerId) continue;     // that's me
+            if (player.IsAway) continue;                       // left or lost the connection (may come back)
             if (state.GetStaff(player.Id) != null) continue;   // AI staff are drawn already
             if (_otherPlayers.ContainsKey(player.Id)) continue;
 

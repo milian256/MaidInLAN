@@ -10,14 +10,17 @@ namespace MaidInLAN.Game;
 /// </summary>
 public static class SaveSystem
 {
+    /// <summary>Single player.</summary>
     public const string SavePath = "user://savegame.json";
+    /// <summary>The online café this player hosted last (the server sends it at the end of every day).</summary>
+    public const string OnlineSavePath = "user://online_cafe.json";
 
-    public static bool Exists() => FileAccess.FileExists(SavePath);
+    public static bool Exists(string path = SavePath) => FileAccess.FileExists(path);
 
-    public static void Save(SaveData data)
+    public static void Save(SaveData data, string path = SavePath)
     {
-        data.SavedAtUtc = DateTime.UtcNow.ToString("o");
-        using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
+        if (string.IsNullOrEmpty(data.SavedAtUtc)) data.SavedAtUtc = DateTime.UtcNow.ToString("o");
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
         if (file == null)
         {
             GD.PushError($"Could not write save file: {FileAccess.GetOpenError()}");
@@ -27,12 +30,12 @@ public static class SaveSystem
     }
 
     /// <summary>Returns null if there is no save or it can't be read.</summary>
-    public static SaveData Load()
+    public static SaveData Load(string path = SavePath)
     {
-        if (!Exists()) return null;
+        if (!Exists(path)) return null;
         try
         {
-            using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Read);
+            using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
             return SaveSerializer.FromJson(file.GetAsText());
         }
         catch (Exception e)

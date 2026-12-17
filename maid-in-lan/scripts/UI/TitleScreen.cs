@@ -22,6 +22,7 @@ public partial class TitleScreen : Control
     private Button _continueButton;
     private Button _newGameButton;
     private Button _hostButton;
+    private Button _hostSavedButton; // only there when this PC hosted an online café before
     private Button _joinButton;
     private LineEdit _codeEdit;
     private Label _joinStatus;
@@ -54,15 +55,38 @@ public partial class TitleScreen : Control
         }
         _newGameButton.Pressed += () => StartLocalGame(null);
 
-        _hostButton.Pressed += () => EnterOnlineCafe(host: true);
-        _joinButton.Pressed += () => EnterOnlineCafe(host: false);
-        _codeEdit.TextSubmitted += _ => EnterOnlineCafe(host: false); // Enter in the field = Join
+        _hostButton.Pressed += () => EnterOnlineCafe(OnlineMode.HostNew);
+        _joinButton.Pressed += () => EnterOnlineCafe(OnlineMode.Join);
+        _codeEdit.TextSubmitted += _ => EnterOnlineCafe(OnlineMode.Join); // Enter in the field = Join
         _codeEdit.TextChanged += text => // codes are capitals; the cursor stays where it is
         {
             int caret = _codeEdit.CaretColumn;
             _codeEdit.Text = text.ToUpperInvariant();
             _codeEdit.CaretColumn = caret;
+            UpdateJoinButton();
         };
+
+        // Thrown out (connection lost, game closed)? The last code is already filled in: one click to rejoin.
+        _codeEdit.Text = OnlineProfile.LastCode;
+        UpdateJoinButton();
+
+        // The online café we hosted last can be opened again (with a new code; everybody keeps their skills).
+        SaveData onlineSave = SaveSystem.Load(SaveSystem.OnlineSavePath);
+        if (onlineSave != null)
+        {
+            _hostSavedButton = new Button { Name = "HostSavedButton", Text = $"Host saved online café (Day {onlineSave.Day + 1})" };
+            _hostButton.AddSibling(_hostSavedButton);
+            _hostSavedButton.Pressed += () => EnterOnlineCafe(OnlineMode.HostSaved, onlineSave);
+            _hostButton.Text = "Host new online café (replaces saved)";
+        }
+    }
+
+    private enum OnlineMode { HostNew, HostSaved, Join }
+
+    private void UpdateJoinButton()
+    {
+        string last = OnlineProfile.LastCode;
+        _joinButton.Text = last.Length == 4 && _codeEdit.Text == last ? "Rejoin" : "Join with code";
     }
 
     /// <summary>Single player: the café is simulated on this PC, as before.</summary>
@@ -76,9 +100,10 @@ public partial class TitleScreen : Control
     /// Multiplayer, Kahoot style. Host = open a new café and get a code. Join = enter a friend's code.
     /// Connects, asks the server, waits for the first snapshot, then starts the game with a ServerCafeSession.
     /// </summary>
-    private async void EnterOnlineCafe(bool host)
+    private async void EnterOnlineCafe(OnlineMode mode, SaveData saved = null)
     {
         if (_joining) return;
+        bool host = mode != OnlineMode.Join;
 
         string code = _codeEdit.Text.Trim().ToUpperInvariant();
         if (!host && code.Length != 4)
@@ -103,9 +128,13 @@ public partial class TitleScreen : Control
         try
         {
             await connection.StartAsync(timeout.Token);
-            JoinResult result = host
-                ? await connection.InvokeAsync<JoinResult>("CreateRoom", timeout.Token)
-                : await connection.InvokeAsync<JoinResult>("JoinRoom", code, timeout.Token);
+            string token = OnlineProfile.Token; // the server gives the same token the same player (XP, skills) back
+            JoinResult result = mode switch
+            {
+                OnlineMode.HostNew => await connection.InvokeAsync<JoinResult>("CreateRoom", token, timeout.Token),
+                OnlineMode.HostSaved => await connection.InvokeAsync<JoinResult>("HostSavedCafe", token, saved, timeout.Token),
+                _ => await connection.InvokeAsync<JoinResult>("JoinRoom", code, token, timeout.Token),
+            };
 
             if (!result.Ok)
             {
@@ -116,6 +145,7 @@ public partial class TitleScreen : Control
                 return;
             }
 
+            OnlineProfile.LastCode = result.Code;
             ShowStatus($"Café {result.Code}! Loading…", error: false);
             CafeState state = await firstSnapshot.Task.WaitAsync(timeout.Token);
 
@@ -154,6 +184,7 @@ public partial class TitleScreen : Control
     {
         _joining = joining;
         _hostButton.Disabled = joining;
+        if (_hostSavedButton != null) _hostSavedButton.Disabled = joining;
         _joinButton.Disabled = joining;
         _codeEdit.Editable = !joining;
         _continueButton.Disabled = joining;

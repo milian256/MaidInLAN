@@ -3,7 +3,7 @@
 ## Known limitations
 
 - **Online play is still young** (details in [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md#progress)): progress is
-  not saved and a player who never presses ready blocks the others. The lag in the first 20-player load
+  saved only by the host's game, and a player who never presses ready blocks the others. The lag in the first 20-player load
   test came from the test machine, not the server (see task 10).
   Sprinting online reacts a fraction of a second late (stamina comes from the server).
 - **Customers walk a fixed L-shaped route** (door → down → along the aisle → chair) and ignore
@@ -65,8 +65,7 @@ Each task mostly touches one area, so you can work in parallel without merge con
     took about 80 ms (95% under 112 ms). So look at the machine and the connection that run the bots first:
     20 players in one process receive about 1 MB/s of snapshots (about 5 KB, 10 times a second, per player).
     Smaller snapshots (`[JsonIgnore]` on computed properties, M0-3) would help every client.
-11. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
-12. *AFK players:* a timeout or a way to start the day without someone who never presses ready.
+11. *AFK players:* a timeout or a way to start the day without someone who never presses ready.
 
 ## Testing your changes
 
