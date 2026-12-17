@@ -145,3 +145,15 @@ on every push to `main` that touches the server or `shared/`.
 | Buildings, upgrades, furniture, kitchen (`CafeState.Slots`, `CafeState.Kitchen`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` / `BuyKitchen` commands | Server (validates money), same slots as the game thanks to `level.json` |
 | Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | The server sends the host a `SaveData` at the end of each day (`CafeSaved`); the host's game writes `user://online_cafe.json` |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available |
+
+## Terminal commands
+
+```bash
+cd maid-in-lan
+dotnet build                                   # compile C# (Godot also does this on F5)
+godot --path .                                 # run the game
+godot --headless --path . res://scenes/dev/SmokeTest.tscn   # automated play-through, exit code 0 = pass
+godot --headless --path . --fixed-fps 60 res://scenes/dev/SmokeTest.tscn -- --soak   # + a full day run by staff only
+```
+
+`godot` = your Godot .NET executable, e.g. `Godot_v4.7.2-stable_mono_linux.x86_64`.
