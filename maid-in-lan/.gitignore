@@ -6,3 +6,6 @@
 .vs/
 .idea/
 *.user
+
+# Passwords for signed exports (export_presets.cfg itself is shared). .godot/ above covers it too.
+.godot/export_credentials.cfg
