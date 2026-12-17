@@ -132,28 +132,32 @@ Skim this now, come back whenever a word is unclear.
 ### 3.1 Projects
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','edgeLabelBackground':'#ffffff','clusterBkg':'#faf8ff','clusterBorder':'#b9b4d6'},'flowchart':{'curve':'basis','htmlLabels':true,'padding':14,'wrappingWidth':380,'nodeSpacing':40,'rankSpacing':55}}}%%
 flowchart LR
     subgraph repo["MaidInLAN repository"]
         direction LR
-        game["<b>maid-in-lan/</b><br/>Godot client<br/><i>scenes, views, UI</i>"]
-        shared["<b>shared/MaidInLAN.Shared</b><br/>class library, net8.0<br/><i>Core rules + state, Protocol, level loader</i>"]
-        server["<b>server/MaidInLAN.Server</b><br/>ASP.NET Core host<br/><i>SignalR hub, tick loop, saves</i>"]
-        tests["<b>tests/MaidInLAN.Tests</b><br/>xUnit<br/><i>rules, JSON, bot client</i>"]
+        game["<b>maid-in-lan/</b><br/>Godot game<br/><i>scenes, views, UI</i>"]:::game
+        shared["<b>shared/MaidInLAN.Shared</b><br/>class library (net8.0)<br/><i>Core rules and state, LevelData</i>"]:::lib
+        server["<b>server/MaidInLAN.Server</b><br/>ASP.NET Core + SignalR<br/><i>rooms, hub, tick loop, level.json</i>"]:::server
+        tests["<b>tests/MaidInLAN.Tests</b><br/>xUnit<br/><i>rules, rooms, level</i>"]:::infra
+        tools["<b>server/TestClient</b><br/><b>server/LoadTest</b><br/><i>console client, many bots</i>"]:::infra
     end
 
     game -->|ProjectReference| shared
     server -->|ProjectReference| shared
     tests -->|ProjectReference| shared
-    tests -.->|bot connects to| server
+    tests -->|ProjectReference| server
+    tools -->|ProjectReference| shared
+    tools -. "connect to" .-> server
 
-    classDef client fill:#dbeafe,stroke:#3b82f6,stroke-width:2px,color:#0f172a
-    classDef lib fill:#fef3c7,stroke:#f59e0b,stroke-width:2px,color:#0f172a
-    classDef srv fill:#dcfce7,stroke:#22c55e,stroke-width:2px,color:#0f172a
-    classDef test fill:#f3e8ff,stroke:#a855f7,stroke-width:2px,color:#0f172a
-    class game client
-    class shared lib
-    class server srv
-    class tests test
+    classDef game fill:#ffd6e8,stroke:#ff5fa3,stroke-width:2px,color:#3a0f26
+    classDef server fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef room fill:#e0f7ff,stroke:#1fb5d6,stroke-width:2px,stroke-dasharray:5 3,color:#06303b
+    classDef lib fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef infra fill:#e6dcff,stroke:#8b5cf6,stroke-width:2px,color:#20114d
+    classDef good fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef bad fill:#ffe0e0,stroke:#ef4444,stroke-width:2px,color:#4a0d0d
+    classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730
 ```
 
 The new projects live **next to** `maid-in-lan/`, not inside it. The Godot project automatically
@@ -162,69 +166,77 @@ compiles every `.cs` file below its own folder, so a server project inside it wo
 ### 3.2 How a running game fits together
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','edgeLabelBackground':'#ffffff','clusterBkg':'#faf8ff','clusterBorder':'#b9b4d6'},'flowchart':{'curve':'basis','htmlLabels':true,'padding':14,'wrappingWidth':380,'nodeSpacing':40,'rankSpacing':55}}}%%
 flowchart LR
-    subgraph client["Godot client"]
+    subgraph client["Godot game"]
         direction TB
-        player["<b>Player.cs</b><br/>input and interaction"]
-        session["<b>ServerCafeSession</b><br/>implements ICafeSession"]
-        views["<b>Views and HUD</b><br/>read State every frame"]
+        player["<b>Player.cs</b><br/>input and interaction"]:::game
+        session["<b>ServerCafeSession</b><br/>implements ICafeSession"]:::game
+        views["<b>Views and HUD</b><br/>read State every frame"]:::game
         player -->|commands| session
-        session -->|State, EventRaised| views
+        session -->|"State, EventRaised"| views
     end
 
-    subgraph server["Server on the VPS"]
+    subgraph server["Server (Docker, behind Caddy)"]
         direction TB
-        hub["<b>SignalR hub</b><br/>rooms, player id per connection"]
-        queue[("command queue")]
-        sim["<b>CafeRoom</b><br/>one LocalCafeSession per café<br/>ticked 30 Hz"]
+        hub["<b>SignalR hub</b><br/>CreateRoom, JoinRoom,<br/>player id per connection"]:::server
+        queue[("mailbox<br/>of the room")]:::lib
+        sim["<b>CafeRoom</b><br/>one LocalCafeSession per café,<br/>ticked 30 times a second"]:::room
         hub -->|enqueue| queue
-        queue -->|applied each tick| sim
-        sim -->|snapshots and events| hub
+        queue -->|"applied on each tick"| sim
+        sim -->|"snapshots and events"| hub
     end
 
-    session ==>|"commands + position (wss)"| hub
-    hub ==>|"snapshot 10-20 Hz + events"| session
+    session ==>|"commands and position (wss)"| hub
+    hub ==>|"snapshot 10 times a second + events"| session
 
-    classDef cl fill:#dbeafe,stroke:#3b82f6,stroke-width:2px,color:#0f172a
-    classDef sv fill:#dcfce7,stroke:#22c55e,stroke-width:2px,color:#0f172a
-    classDef q fill:#fef3c7,stroke:#f59e0b,stroke-width:2px,color:#0f172a
-    class player,session,views cl
-    class hub,sim sv
-    class queue q
-    style client fill:#eff6ff22,stroke:#3b82f6,stroke-dasharray:4 3
-    style server fill:#f0fdf422,stroke:#22c55e,stroke-dasharray:4 3
+    classDef game fill:#ffd6e8,stroke:#ff5fa3,stroke-width:2px,color:#3a0f26
+    classDef server fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef room fill:#e0f7ff,stroke:#1fb5d6,stroke-width:2px,stroke-dasharray:5 3,color:#06303b
+    classDef lib fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef infra fill:#e6dcff,stroke:#8b5cf6,stroke-width:2px,color:#20114d
+    classDef good fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef bad fill:#ffe0e0,stroke:#ef4444,stroke-width:2px,color:#4a0d0d
+    classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730
 ```
 
 ### 3.3 One command, from key press to everyone's screen
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','primaryTextColor':'#1b1730','actorBkg':'#ffd6e8','actorBorder':'#ff5fa3','actorTextColor':'#3a0f26','actorLineColor':'#b9b4d6','signalColor':'#6b6f8d','signalTextColor':'#1b1730','noteBkgColor':'#fff0c2','noteBorderColor':'#f0a500','noteTextColor':'#3d2a00','labelBoxBkgColor':'#e6dcff','labelBoxBorderColor':'#8b5cf6','labelTextColor':'#20114d','loopTextColor':'#20114d','sequenceNumberColor':'#ffffff'},'sequence':{'mirrorActors':false,'messageMargin':38,'boxMargin':8}}}%%
 sequenceDiagram
     autonumber
-    actor A as Player A (client)
-    participant H as SignalR hub
-    participant S as CafeRoom
-    actor B as Player B (client)
+    actor A as Player A
+    participant GA as Game A
+    participant H as Server hub
+    participant R as Café room
+    participant GB as Game B
+    actor B as Player B
 
-    Note over A,B: Join, once per connection
-    A->>H: CreateRoom() or JoinRoom(code)
-    H-->>A: JoinResult (code, playerId), then snapshots
+    Note over A,GB: Joining, once per connection
+    A->>GA: Host online café (or a code)
+    GA->>H: CreateRoom() or JoinRoom(code)
+    H-->>GA: JoinResult (code, player id), then snapshots
 
-    Note over A,B: Playing
-    loop about 15 times per second
-        A->>H: ReportPosition
+    Note over A,GB: Playing
+    loop about 15 times a second
+        GA->>H: ReportPosition
     end
-    A->>H: ServeOrder (customerId)
-    H->>S: enqueue command for A's playerId
-    S->>S: next tick: validate, change state, raise event
+    A->>GA: presses E at a gamer
+    GA->>H: ServeOrder(customer 4)
+    H->>R: put the command in the mailbox
+    Note over R: next tick, every 33 ms:<br/>check the rules, add the money,<br/>create an event
+    R-->>H: event "served, +$7"
+    H-->>GA: event
+    H-->>GB: event
     loop every 100 ms
-        S-->>H: new snapshot
-        H-->>A: Snapshot
-        H-->>B: Snapshot
+        R-->>H: snapshot of the whole café
+        H-->>GA: snapshot
+        H-->>GB: snapshot
     end
-    S-->>H: OrderServed event (sent before that tick's snapshot)
-    H-->>A: Event, floating +$ text
-    H-->>B: Event
-    Note over A,B: Each client replaces its State and interpolates remote players
+    GA->>A: floating "+$7"
+    GB->>B: the order disappears
+    Note over GA,GB: Each game replaces its state with the snapshot<br/>and moves the other players smoothly
 ```
 
 Read this diagram twice. Almost every ticket below is one arrow of it.
@@ -335,19 +347,25 @@ excellent.
 ## 5. Roadmap
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','edgeLabelBackground':'#ffffff','clusterBkg':'#faf8ff','clusterBorder':'#b9b4d6'},'flowchart':{'curve':'basis','htmlLabels':true,'padding':14,'wrappingWidth':380,'nodeSpacing':40,'rankSpacing':55}}}%%
 flowchart LR
-    m0["<b>M0</b> Prepare<br/>shared library, tests,<br/>level export"] --> m1["<b>M1</b> Server<br/>runs headless,<br/>bot plays a day"]
-    m1 --> m2["<b>M2</b> One client<br/>connect, snapshots,<br/>commands"]
-    m2 --> m3["<b>M3</b> Two players<br/>positions, remote<br/>avatars"]
-    m3 --> m4["<b>M4</b> Day flow<br/>ready-check, saves,<br/>disconnects"]
-    m4 --> m5["<b>M5</b> Internet<br/>password, TLS, VPS"]
+    m0["<b>M0</b> Prepare<br/>shared library,<br/>tests, level export<br/><i>done</i>"]:::good
+    m1["<b>M1</b> Server<br/>runs headless<br/><i>done</i>"]:::good
+    m2["<b>M2</b> One client<br/>connect, snapshots,<br/>commands<br/><i>done</i>"]:::good
+    r["<b>Rooms</b><br/>join codes<br/><i>done</i>"]:::good
+    m3["<b>M3</b> Two players<br/>positions, remote<br/>avatars<br/><i>mostly done</i>"]:::lib
+    m4["<b>M4</b> Day flow<br/>ready check, saves,<br/>disconnects<br/><i>mostly done</i>"]:::lib
+    m5["<b>M5</b> Internet<br/>Docker, HTTPS,<br/>deploy<br/><i>mostly done</i>"]:::lib
+    m0 --> m1 --> m2 --> r --> m3 --> m4 --> m5
 
-    classDef a fill:#dbeafe,stroke:#3b82f6,stroke-width:2px,color:#0f172a
-    classDef b fill:#dcfce7,stroke:#22c55e,stroke-width:2px,color:#0f172a
-    classDef c fill:#fef3c7,stroke:#f59e0b,stroke-width:2px,color:#0f172a
-    class m0 a
-    class m1,m2 b
-    class m3,m4,m5 c
+    classDef game fill:#ffd6e8,stroke:#ff5fa3,stroke-width:2px,color:#3a0f26
+    classDef server fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef room fill:#e0f7ff,stroke:#1fb5d6,stroke-width:2px,stroke-dasharray:5 3,color:#06303b
+    classDef lib fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef infra fill:#e6dcff,stroke:#8b5cf6,stroke-width:2px,color:#20114d
+    classDef good fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef bad fill:#ffe0e0,stroke:#ef4444,stroke-width:2px,color:#4a0d0d
+    classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730
 ```
 
 | Milestone | You can play... | Biggest new thing you learn |
@@ -712,20 +730,30 @@ progress is saved.
 ### 10.1 The ready-check
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','primaryColor':'#cdf4ff','primaryBorderColor':'#1fb5d6','transitionColor':'#6b6f8d','transitionLabelColor':'#1b1730','labelBackgroundColor':'#ffffff','noteBkgColor':'#ffffff','noteTextColor':'#1b1730','edgeLabelBackground':'#ffffff','tertiaryColor':'#ffffff'}}}%%
 stateDiagram-v2
     direction LR
-    state "Day summary (build, hire, spend skill points)" as Summary
-    state "Waiting for the others" as Waiting
+    state "Day summary<br/>build, hire, spend skill points" as Summary
+    state "Waiting for the others<br/>(2/3 ready)" as Waiting
     state "Shift running" as Running
-    state "Paused (nobody connected)" as Paused
+    state "Paused when nobody is connected<br/>(planned)" as Paused
 
     [*] --> Summary
-    Summary --> Waiting: I press Ready
+    Summary --> Waiting: I press Next day
     Waiting --> Summary: I un-ready
-    Waiting --> Running: all connected players ready
+    Waiting --> Running: every human player is ready
     Running --> Summary: shift ends
-    Running --> Paused: last player disconnects
+    Running --> Paused: last player leaves
     Paused --> Running: someone rejoins
+
+    classDef done fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef wait fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef play fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef later fill:#f1f1f5,stroke:#9aa0b5,stroke-width:2px,stroke-dasharray:5 3,color:#4b4f66
+    class Summary done
+    class Waiting wait
+    class Running play
+    class Paused later
 ```
 
 Rules (change them if you like, but write the final rules here):
