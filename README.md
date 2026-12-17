@@ -59,6 +59,10 @@ dotnet run --project server/MaidInLAN.Server   # run the game server locally on 
 2. The counter prepares it (hourglass bubble). When it appears on the counter, press **E** there to pick it up.
 3. Carry it to **the customer who ordered it** (the HUD shows *Carrying Coffee > PC 3*) and press **E**.
    You earn money, and satisfaction rises (extra if you were fast).
+   - Some maid-café specialities need a **hand step** first (heart bubble on the counter): **hold E** at the
+     counter to draw the ketchup heart on omurice, pour the latte heart or layer the parfait.
+   - After serving a speciality (melon cream soda, heart latte, omurice, cake, parfait) press **E** again
+     within 1.5 s: **"Moe moe kyun!"** gives an extra $3 tip and mood. Hired staff don't do that part.
 4. PCs crash (wrench bubble, bluescreen): **hold E** next to them. The router can crash too
    (whole café lags, satisfaction drains): **hold E** at the server rack.
 5. Customers whose patience bar runs out leave angry (−satisfaction). Happy customers pay for their session.
@@ -68,6 +72,9 @@ dotnet run --project server/MaidInLAN.Server   # run the game server locally on 
 - **Daily goals:** three per day (right side of the screen), e.g. "Serve 6 orders". They pay money and prestige.
 - **Prestige** (star in the top bar): the café's reputation. New levels mean more customers, higher prices,
   new menu items (energy drink at Lv 2, noodles at Lv 3) and "pro gamers" (black and gold: impatient, big tips).
+- **Kitchen** (Build screen): buy a tea kettle, rice cooker, drinks fridge, espresso machine, stove or dessert
+  fridge to put maid-café food on the menu: green tea, onigiri, melon cream soda, heart latte, omurice,
+  strawberry cake, parfait, and in the evening (from 18:00) beer and Zero Lemon Sour. Each needs a café level too.
 - **Employee level:** you earn XP for taking orders, serving and repairing. Each level gives a skill point
   to spend on the end-of-day screen: Speed, Repair, Service (tips) or Stamina.
 - Quitting in the middle of a day does not save that day.

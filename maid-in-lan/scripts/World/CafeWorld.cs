@@ -201,6 +201,9 @@ public partial class CafeWorld : Node2D
             case CafeEventType.CustomerLeftAngry:
                 FloatingText.Spawn(_effects, at, "Grr!", new Color("ff4d5e"));
                 break;
+            case CafeEventType.MoeBonus:
+                FloatingText.Spawn(_effects, at + new Vector2(0, -14), $"Moe moe kyun! +${e.Amount}", new Color("ff5fa2"));
+                break;
         }
     }
 }

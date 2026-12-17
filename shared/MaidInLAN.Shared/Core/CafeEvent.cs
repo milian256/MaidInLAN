@@ -21,6 +21,8 @@ public enum CafeEventType
     StaffFired,
     Built,
     ActionRejected, // a command was not allowed (e.g. "hands are full")
+    OrderNeedsHand, // the machine is done, someone has to finish it at the counter
+    MoeBonus,       // "Moe moe kyun!" after serving a speciality
 }
 
 /// <summary>

@@ -122,6 +122,8 @@ public partial class ComputerStation : StaticBody2D, IInteractable
         var customer = state.GetCustomerAtStation(StationId);
         if (customer == null) return null;
 
+        if (CanSayMoe(state, player, customer)) return new InteractionPrompt("Moe moe kyun!");
+
         switch (customer.Phase)
         {
             case CustomerPhase.WantsToOrder:
@@ -153,9 +155,14 @@ public partial class ComputerStation : StaticBody2D, IInteractable
         }
 
         var customer = state.GetCustomerAtStation(StationId);
-        if (customer?.Phase == CustomerPhase.WantsToOrder) session.TakeOrder(player.PlayerId, customer.Id);
+        if (customer != null && CanSayMoe(state, player, customer)) session.MoeMoeKyun(player.PlayerId);
+        else if (customer?.Phase == CustomerPhase.WantsToOrder) session.TakeOrder(player.PlayerId, customer.Id);
         else if (customer?.Phase == CustomerPhase.WaitingForOrder) session.ServeOrder(player.PlayerId, customer.Id);
     }
+
+    /// <summary>We just served this customer a speciality and the short "Moe moe kyun!" window is still open.</summary>
+    private static bool CanSayMoe(CafeState state, Player player, CustomerState customer) =>
+        state.GetPlayer(player.PlayerId) is { MoeTimeLeft: > 0 } me && me.MoeCustomerId == customer.Id;
 
     /// <summary>The Repair attribute makes repairs faster.</summary>
     private static float RepairFactor(CafeState state, Player player) =>

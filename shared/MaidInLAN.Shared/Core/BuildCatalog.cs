@@ -1,11 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace MaidInLAN.Core;
 
 public enum SlotKind { PcStation, Counter, Router, Decor }
 
 public enum DecorItem { None, Plant, Beanbag, ArcadeCabinet, VendingMachine }
+
+/// <summary>Kitchen equipment behind the counter. Each one lets customers order more of the menu (MenuEntry.Needs).</summary>
+public enum KitchenItem { TeaKettle, RiceCooker, DrinksFridge, EspressoMachine, Stove, DessertFridge }
+
+public record KitchenEntry(KitchenItem Item, string Name, int Cost);
 
 /// <param name="Comfort">Comfort makes waiting customers more patient (see PatienceBonus).</param>
 /// <param name="DailyIncome">Money the item earns by itself every day (paid at closing time).</param>
@@ -27,6 +33,24 @@ public static class BuildCatalog
         [DecorItem.ArcadeCabinet] = new(DecorItem.ArcadeCabinet, "Arcade", 150, 4, 6),
         [DecorItem.VendingMachine] = new(DecorItem.VendingMachine, "Vending", 100, 1, 8),
     };
+
+    public static readonly IReadOnlyDictionary<KitchenItem, KitchenEntry> Kitchen = new Dictionary<KitchenItem, KitchenEntry>
+    {
+        [KitchenItem.TeaKettle] = new(KitchenItem.TeaKettle, "Tea kettle", 60),
+        [KitchenItem.RiceCooker] = new(KitchenItem.RiceCooker, "Rice cooker", 90),
+        [KitchenItem.DrinksFridge] = new(KitchenItem.DrinksFridge, "Drinks fridge", 80),
+        [KitchenItem.EspressoMachine] = new(KitchenItem.EspressoMachine, "Espresso machine", 120),
+        [KitchenItem.Stove] = new(KitchenItem.Stove, "Kitchen stove", 180),
+        [KitchenItem.DessertFridge] = new(KitchenItem.DessertFridge, "Dessert fridge", 150),
+    };
+
+    /// <summary>The café level at which this equipment can be bought: when the first thing it makes is unlocked.</summary>
+    public static int KitchenRequiredPrestige(KitchenItem item) =>
+        Menu.Items.Values.Where(m => m.Needs == item).Min(m => m.RequiredPrestigeLevel);
+
+    /// <summary>The menu items this equipment makes, e.g. "Beer, Zero Lemon Sour".</summary>
+    public static string KitchenMakes(KitchenItem item) =>
+        string.Join(", ", Menu.Items.Values.Where(m => m.Needs == item).Select(m => m.Name));
 
     /// <summary>Every extra PC costs more than the last one.</summary>
     public static int NewPcCost(int builtPcs) => 120 + 40 * Math.Max(0, builtPcs - 6);

@@ -44,6 +44,11 @@ public class ShiftRules
     // Satisfaction changes
     public float ServeBonus { get; set; } = 6f;
     public float FastServeBonus { get; set; } = 3f;
+
+    // "Moe moe kyun!" after serving a maid-café speciality (MenuEntry.Moe)
+    public float MoeWindowSeconds { get; set; } = 1.5f;
+    public int MoeTip { get; set; } = 3;
+    public float MoeSatisfactionBonus { get; set; } = 3f;
     public float RepairBonus { get; set; } = 5f;
     public float HappyLeaveBonus { get; set; } = 2f;
     public float AngryLeavePenalty { get; set; } = 12f;

@@ -60,6 +60,8 @@ public class CafeHub(RoomManager rooms) : Hub
 
     public void TakeOrder(int customerId) => Do((s, me) => s.TakeOrder(me, customerId));
     public void PickUpOrder() => Do((s, me) => s.PickUpOrder(me));
+    public void FinishByHand() => Do((s, me) => s.FinishByHand(me));
+    public void MoeMoeKyun() => Do((s, me) => s.MoeMoeKyun(me));
     public void ServeOrder(int customerId) => Do((s, me) => s.ServeOrder(me, customerId));
     public void RepairEquipment(string equipmentId) => Do((s, me) => s.RepairEquipment(me, equipmentId));
     public void ReportPosition(float x, float y) => Do((s, me) => s.ReportPosition(me, new Point2(x, y)));
@@ -70,6 +72,7 @@ public class CafeHub(RoomManager rooms) : Hub
     public void BuyPc(string slotId) => Do((s, me) => s.BuyPc(slotId, me));
     public void UpgradeSlot(string slotId) => Do((s, me) => s.UpgradeSlot(slotId, me));
     public void BuyDecor(string slotId, DecorItem item) => Do((s, me) => s.BuyDecor(slotId, item, me));
+    public void BuyKitchen(KitchenItem item) => Do((s, me) => s.BuyKitchen(item, me));
 
     // "Next day": the day starts when everybody in the café has pressed it. (Ready can be taken back.)
     public void SetReady(bool ready) => Do((s, me) => ((LocalCafeSession)s).SetReady(me, ready));

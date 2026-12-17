@@ -207,6 +207,34 @@ public partial class SmokeTest : Node
             Check(state.PrestigeLevel.Level == 3 && Menu.AvailableAt(3).Contains(MenuItem.Noodles),
                 $"prestige {state.Prestige} reaches level 3 and unlocks noodles");
 
+            // --- maid-café speciality: hand step at the counter, then "Moe moe kyun!"
+            var regular = state.GetCustomerAtStation("pc1");
+            regular.Phase = CustomerPhase.WantsToOrder;
+            regular.WantedItem = MenuItem.Omurice;
+            regular.Patience = regular.PatienceMax = 60f; // they had none left after being served
+            await GoTo(pc1.ApproachPosition);
+            await Tap("interact");
+            var omurice = state.GetOrderForCustomer(regular.Id);
+            Check(omurice?.Item == MenuItem.Omurice, "took an omurice order");
+            await Seconds(Menu.Items[MenuItem.Omurice].PrepSeconds + 0.3f);
+            Check(omurice.Status == OrderStatus.NeedsHand, "after the stove the omurice waits for its ketchup heart");
+            await GoTo(counter.ServicePosition);
+            var handPrompt = counter.GetPrompt(_player);
+            Check(handPrompt?.Text.StartsWith("Draw ketchup heart") == true && handPrompt?.HoldSeconds > 0,
+                $"the counter asks to hold for the ketchup heart ({handPrompt?.Text})");
+            await Screenshot("04b_ketchup_heart");
+            await Hold("interact", handPrompt.Value.HoldSeconds + 0.3f);
+            Check(omurice.Status == OrderStatus.Ready, "holding at the counter finishes the omurice");
+            await Tap("interact");
+            await GoTo(pc1.ApproachPosition);
+            await Tap("interact");
+            Check(pc1.GetPrompt(_player)?.Text == "Moe moe kyun!", "after serving a speciality the PC offers 'Moe moe kyun!'");
+            await Screenshot("04c_moe_prompt");
+            int beforeMoe = state.Money;
+            await Tap("interact");
+            Check(state.Money == beforeMoe + _game.Rules.MoeTip, $"moe moe kyun gives a tip ({beforeMoe} -> {state.Money})");
+            await Screenshot("04d_moe_bonus");
+
             // --- end of day: goals decided, report, summary
             session.DebugEndShift();
             await Frames(3);
@@ -343,6 +371,9 @@ public partial class SmokeTest : Node
         session.BuyPc("pc8", 1);
         Check(state.GetSlot("pc8").Level == 0, "building without enough money is refused");
         state.Money = 2000;
+        session.BuyKitchen(KitchenItem.TeaKettle, 1);
+        Check(state.Kitchen.Contains(KitchenItem.TeaKettle) && Menu.Orderable(state, 15).Contains(MenuItem.GreenTea),
+            "buying a tea kettle puts green tea on the menu");
 
         // Build screen with slot markers in the café
         _game.GetNode<Button>("Hud/Summary/Center/Panel/VBox/Buttons/BuildButton").EmitSignal(Button.SignalName.Pressed);
@@ -350,6 +381,9 @@ public partial class SmokeTest : Node
         Check(_game.GetNode<Control>("Hud/BuildPanel").Visible && BuildSlotMarker.BuildMode &&
               !_game.GetNode<Control>("Hud/Summary").Visible, "the Build screen opens in build mode (summary hidden)");
         await Screenshot("10_build_mode");
+        var buildScroll = _game.GetNode<ScrollContainer>("Hud/BuildPanel/VBox/Scroll");
+        buildScroll.ScrollVertical = (int)buildScroll.GetVScrollBar().MaxValue; // the kitchen is at the end of the list
+        await Screenshot("10b_build_kitchen");
         _game.GetNode<Button>("Hud/BuildPanel/VBox/BuildBackButton").EmitSignal(Button.SignalName.Pressed);
         await Frames(2);
         Check(!BuildSlotMarker.BuildMode && _game.GetNode<Control>("Hud/Summary").Visible, "closing it returns to the summary");
@@ -358,8 +392,9 @@ public partial class SmokeTest : Node
         var slotInfos = state.Slots.Select(sl => new SlotInfo(sl.Id, sl.DisplayName, sl.Kind, 0)).ToList();
         var loaded = new LocalCafeSession(slotInfos, null, 1, SaveSerializer.FromJson(SaveSerializer.ToJson(session.CreateSaveData())));
         Check(loaded.State.GetSlot("pc7").Level == 1 && loaded.State.GetEquipment("pc7") != null &&
-              loaded.State.GetSlot("lounge2").Decor == DecorItem.ArcadeCabinet,
-            "saving keeps bought PCs and furniture");
+              loaded.State.GetSlot("lounge2").Decor == DecorItem.ArcadeCabinet &&
+              loaded.State.Kitchen.Contains(KitchenItem.TeaKettle),
+            "saving keeps bought PCs, furniture and kitchen equipment");
 
         // Next morning: the new PC is solid, on the walking grid, and gets customers served by staff
         _game.StartNextShift();

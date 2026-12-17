@@ -36,6 +36,10 @@ public interface ICafeSession
 
     void TakeOrder(int playerId, int customerId);
     void PickUpOrder(int playerId);
+    /// <summary>Finish the oldest order that needs a hand step (sent after holding the key at the counter).</summary>
+    void FinishByHand(int playerId);
+    /// <summary>"Moe moe kyun!" right after serving a speciality: extra tip and mood.</summary>
+    void MoeMoeKyun(int playerId);
     void ServeOrder(int playerId, int customerId);
     void RepairEquipment(int playerId, string equipmentId);
 
@@ -51,6 +55,7 @@ public interface ICafeSession
     void BuyPc(string slotId, int playerId);
     void UpgradeSlot(string slotId, int playerId);
     void BuyDecor(string slotId, DecorItem item, int playerId);
+    void BuyKitchen(KitchenItem item, int playerId);
 
     /// <summary>
     /// Called every physics frame with where the player's character is now (world pixels).
