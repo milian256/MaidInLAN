@@ -37,7 +37,9 @@
 Each task mostly touches one area, so you can work in parallel without merge conflicts.
 
 **Gameplay / rules (Core)**
-1. *New menu item:* add `Pizza` to `Menu.cs` and an icon (`IconId`, icons.png). Touches: `shared/MaidInLAN.Shared/Core/Menu.cs`, `maid-in-lan/scripts/World/Icons.cs`.
+1. *New menu item:* add `Pizza` at the end of `MenuItem` in `Menu.cs` (with the kitchen machine it `Needs`, or none), an icon
+   in `ICONS` in `tools/generate_art.py` (run `make_icons()`), `IconId` + `Icons.ForItem` + `Icons.Count`, and `hframes`
+   in the 5 scenes that use icons.png. `MenuTests` checks that every item has an entry.
 2. *Unit tests:* `tests/MaidInLAN.Tests` exists but has few rule tests. Add some for `LocalCafeSession`
    (e.g. "serving the wrong customer is rejected"). Good C# practice.
 3. *New incident type:* e.g. "customer spilled a drink" → a mess on the floor that must be cleaned.

@@ -46,6 +46,8 @@ public class CafeState
     public List<StaffState> Candidates { get; set; } = new();
     /// <summary>Buildable / upgradable places: PC spots, counter, router, lounge spots.</summary>
     public List<SlotState> Slots { get; set; } = new();
+    /// <summary>Kitchen equipment the café owns (bought on the Build screen, never sold).</summary>
+    public List<KitchenItem> Kitchen { get; set; } = new();
     public List<EquipmentState> Equipment { get; set; } = new();
     public List<CustomerState> Customers { get; set; } = new();
     public List<OrderState> Orders { get; set; } = new();

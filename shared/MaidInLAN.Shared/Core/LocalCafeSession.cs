@@ -44,6 +44,7 @@ public class LocalCafeSession : ICafeSession
             State.Prestige = save.Prestige;
             State.Players.AddRange(save.Players);
             State.Staff.AddRange(save.Staff ?? new List<StaffState>()); // version 1 saves had no staff
+            State.Kitchen.AddRange(save.Kitchen ?? new List<KitchenItem>()); // before version 5 there was no kitchen
             if (save.Version < 4)
             {
                 // Saves from before the switch to 32 px tiles store walking speeds for 16 px tiles.
@@ -98,6 +99,7 @@ public class LocalCafeSession : ICafeSession
         Players = State.Players.ToList(),
         Staff = State.Staff.ToList(),
         Slots = State.Slots.ToList(),
+        Kitchen = State.Kitchen.ToList(),
     };
 
     // ------------------------------------------------------------------ shift flow
@@ -208,7 +210,10 @@ public class LocalCafeSession : ICafeSession
             PrestigeLevelAfter = levelAfter.Level,
         };
         foreach (var level in PrestigeRules.Levels.Where(l => l.Level > levelBefore.Level && l.Level <= levelAfter.Level))
-            report.Unlocked.AddRange(Menu.Items.Values.Where(m => m.RequiredPrestigeLevel == level.Level).Select(m => m.Name));
+            report.Unlocked.AddRange(Menu.Items.Values.Where(m => m.RequiredPrestigeLevel == level.Level).Select(m =>
+                m.Needs is { } needs && !State.Kitchen.Contains(needs)
+                    ? $"{m.Name} (buy a {BuildCatalog.Kitchen[needs].Name})"
+                    : m.Name));
 
         State.LastDay = report;
         State.Phase = ShiftPhase.Ended;
@@ -488,6 +493,33 @@ public class LocalCafeSession : ICafeSession
         Raise(new CafeEvent(CafeEventType.Built, $"{BuildCatalog.Decor[item].Name} placed in {slot.DisplayName}.", slot.Id));
     }
 
+    /// <summary>Buys kitchen equipment, so customers can order what it makes (between days only).</summary>
+    public void BuyKitchen(KitchenItem item, int playerId)
+    {
+        if (IsRunning())
+        {
+            Reject(playerId, "Building is only possible between days.");
+            return;
+        }
+        var entry = BuildCatalog.Kitchen[item];
+        if (State.Kitchen.Contains(item))
+        {
+            Reject(playerId, $"The café already has a {entry.Name}.");
+            return;
+        }
+        int level = BuildCatalog.KitchenRequiredPrestige(item);
+        if (State.PrestigeLevel.Level < level)
+        {
+            Reject(playerId, $"The {entry.Name} unlocks at café level {level}.");
+            return;
+        }
+        if (!TryPay(entry.Cost, playerId)) return;
+
+        State.Kitchen.Add(item);
+        Raise(new CafeEvent(CafeEventType.Built,
+            $"{entry.Name} installed - new on the menu: {BuildCatalog.KitchenMakes(item)}.", BuildCatalog.CounterSlotId));
+    }
+
     private bool CanBuild(SlotState slot, SlotKind? requiredKind, int playerId)
     {
         if (IsRunning())
@@ -604,7 +636,7 @@ public class LocalCafeSession : ICafeSession
 
     private void StartWantingToOrder(CustomerState c)
     {
-        var items = Menu.AvailableAt(State.PrestigeLevel.Level);
+        var items = Menu.Orderable(State, GameClock.TimeOfDay(State, _rules).Hour);
         c.WantedItem = items[_rng.Next(items.Count)];
         c.Phase = CustomerPhase.WantsToOrder;
         c.Patience = c.PatienceMax = PatienceFor(c, _rules.OrderPatience);

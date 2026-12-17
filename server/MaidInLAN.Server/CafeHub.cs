@@ -70,6 +70,7 @@ public class CafeHub(RoomManager rooms) : Hub
     public void BuyPc(string slotId) => Do((s, me) => s.BuyPc(slotId, me));
     public void UpgradeSlot(string slotId) => Do((s, me) => s.UpgradeSlot(slotId, me));
     public void BuyDecor(string slotId, DecorItem item) => Do((s, me) => s.BuyDecor(slotId, item, me));
+    public void BuyKitchen(KitchenItem item) => Do((s, me) => s.BuyKitchen(item, me));
 
     // "Next day": the day starts when everybody in the café has pressed it. (Ready can be taken back.)
     public void SetReady(bool ready) => Do((s, me) => ((LocalCafeSession)s).SetReady(me, ready));

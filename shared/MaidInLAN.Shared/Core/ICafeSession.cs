@@ -51,6 +51,7 @@ public interface ICafeSession
     void BuyPc(string slotId, int playerId);
     void UpgradeSlot(string slotId, int playerId);
     void BuyDecor(string slotId, DecorItem item, int playerId);
+    void BuyKitchen(KitchenItem item, int playerId);
 
     /// <summary>
     /// Called every physics frame with where the player's character is now (world pixels).

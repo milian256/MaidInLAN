@@ -336,6 +336,9 @@ public partial class SmokeTest : Node
         session.BuyPc("pc8", 1);
         Check(state.GetSlot("pc8").Level == 0, "building without enough money is refused");
         state.Money = 2000;
+        session.BuyKitchen(KitchenItem.TeaKettle, 1);
+        Check(state.Kitchen.Contains(KitchenItem.TeaKettle) && Menu.Orderable(state, 15).Contains(MenuItem.GreenTea),
+            "buying a tea kettle puts green tea on the menu");
 
         // Build screen with slot markers in the café
         _game.GetNode<Button>("Hud/Summary/Center/Panel/VBox/Buttons/BuildButton").EmitSignal(Button.SignalName.Pressed);
@@ -343,6 +346,9 @@ public partial class SmokeTest : Node
         Check(_game.GetNode<Control>("Hud/BuildPanel").Visible && BuildSlotMarker.BuildMode &&
               !_game.GetNode<Control>("Hud/Summary").Visible, "the Build screen opens in build mode (summary hidden)");
         await Screenshot("10_build_mode");
+        var buildScroll = _game.GetNode<ScrollContainer>("Hud/BuildPanel/VBox/Scroll");
+        buildScroll.ScrollVertical = (int)buildScroll.GetVScrollBar().MaxValue; // the kitchen is at the end of the list
+        await Screenshot("10b_build_kitchen");
         _game.GetNode<Button>("Hud/BuildPanel/VBox/BuildBackButton").EmitSignal(Button.SignalName.Pressed);
         await Frames(2);
         Check(!BuildSlotMarker.BuildMode && _game.GetNode<Control>("Hud/Summary").Visible, "closing it returns to the summary");
@@ -351,8 +357,9 @@ public partial class SmokeTest : Node
         var slotInfos = state.Slots.Select(sl => new SlotInfo(sl.Id, sl.DisplayName, sl.Kind, 0)).ToList();
         var loaded = new LocalCafeSession(slotInfos, null, 1, SaveSerializer.FromJson(SaveSerializer.ToJson(session.CreateSaveData())));
         Check(loaded.State.GetSlot("pc7").Level == 1 && loaded.State.GetEquipment("pc7") != null &&
-              loaded.State.GetSlot("lounge2").Decor == DecorItem.ArcadeCabinet,
-            "saving keeps bought PCs and furniture");
+              loaded.State.GetSlot("lounge2").Decor == DecorItem.ArcadeCabinet &&
+              loaded.State.Kitchen.Contains(KitchenItem.TeaKettle),
+            "saving keeps bought PCs, furniture and kitchen equipment");
 
         // Next morning: the new PC is solid, on the walking grid, and gets customers served by staff
         _game.StartNextShift();

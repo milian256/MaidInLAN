@@ -68,6 +68,9 @@ dotnet run --project server/MaidInLAN.Server   # run the game server locally on 
 - **Daily goals:** three per day (right side of the screen), e.g. "Serve 6 orders". They pay money and prestige.
 - **Prestige** (star in the top bar): the café's reputation. New levels mean more customers, higher prices,
   new menu items (energy drink at Lv 2, noodles at Lv 3) and "pro gamers" (black and gold: impatient, big tips).
+- **Kitchen** (Build screen): buy a tea kettle, rice cooker, drinks fridge, espresso machine, stove or dessert
+  fridge to put maid-café food on the menu: green tea, onigiri, melon cream soda, heart latte, omurice,
+  strawberry cake, parfait, and in the evening (from 18:00) beer and Zero Lemon Sour. Each needs a café level too.
 - **Employee level:** you earn XP for taking orders, serving and repairing. Each level gives a skill point
   to spend on the end-of-day screen: Speed, Repair, Service (tips) or Stamina.
 - Quitting in the middle of a day does not save that day.

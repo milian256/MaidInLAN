@@ -9,13 +9,14 @@ public enum IconId
 {
     Coffee, Soda, Chips, Exclaim, Wrench, Heart, Angry, Coin, WifiOk, WifiBad, Clock, Pc, Hourglass, Check, Person,
     EnergyDrink, Noodles, Star,
+    GreenTea, Onigiri, Beer, LemonSour, MelonSoda, HeartLatte, Omurice, StrawberryCake, Parfait,
 }
 
 public static class Icons
 {
     public const string SheetPath = "res://art/ui/icons.png";
     public const int Size = 16;
-    public const int Count = 18; // keep in sync with the hframes of every Sprite2D that uses icons.png
+    public const int Count = 27; // keep in sync with the hframes of every Sprite2D that uses icons.png
 
     private static readonly Dictionary<IconId, AtlasTexture> Cache = new();
 
@@ -25,6 +26,15 @@ public static class Icons
         MenuItem.Soda => IconId.Soda,
         MenuItem.EnergyDrink => IconId.EnergyDrink,
         MenuItem.Noodles => IconId.Noodles,
+        MenuItem.GreenTea => IconId.GreenTea,
+        MenuItem.Onigiri => IconId.Onigiri,
+        MenuItem.Beer => IconId.Beer,
+        MenuItem.LemonSour => IconId.LemonSour,
+        MenuItem.MelonSoda => IconId.MelonSoda,
+        MenuItem.HeartLatte => IconId.HeartLatte,
+        MenuItem.Omurice => IconId.Omurice,
+        MenuItem.StrawberryCake => IconId.StrawberryCake,
+        MenuItem.Parfait => IconId.Parfait,
         _ => IconId.Chips,
     };
 
