@@ -12,6 +12,51 @@ gamer, and fix PCs and the router when they crash, all before customers run out 
 > our server; a host opens a café and friends join with a 4-letter code). Online play is still early:
 > see [Online play](#online-play) for what doesn't work there yet.
 
+## How it works at a glance
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','edgeLabelBackground':'#ffffff','clusterBkg':'#faf8ff','clusterBorder':'#b9b4d6'},'flowchart':{'curve':'basis','htmlLabels':true,'padding':14,'wrappingWidth':380,'nodeSpacing':40,'rankSpacing':55}}}%%
+flowchart LR
+    you(["<b>You and friends</b><br/>up to 4 per café"]):::game
+    game["<b>MaidInLAN game</b><br/>Godot 4 + C#<br/>draws the café,<br/>reads your keys"]:::game
+    server["<b>Game server</b><br/>ASP.NET Core + SignalR<br/>runs the café rules"]:::server
+    lib["<b>Shared rules</b><br/>one C# library, used by both"]:::lib
+
+    you --> game
+    game ==>|"commands"| server
+    server ==>|"snapshots and events"| game
+    lib -.- game
+    lib -.- server
+
+    classDef game fill:#ffd6e8,stroke:#ff5fa3,stroke-width:2px,color:#3a0f26
+    classDef server fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef room fill:#e0f7ff,stroke:#1fb5d6,stroke-width:2px,stroke-dasharray:5 3,color:#06303b
+    classDef lib fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef infra fill:#e6dcff,stroke:#8b5cf6,stroke-width:2px,color:#20114d
+    classDef good fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef bad fill:#ffe0e0,stroke:#ef4444,stroke-width:2px,color:#4a0d0d
+    classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730
+```
+
+Playing online is as simple as this:
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'16px','lineColor':'#6b6f8d','primaryTextColor':'#1b1730','edgeLabelBackground':'#ffffff','clusterBkg':'#faf8ff','clusterBorder':'#b9b4d6'},'flowchart':{'curve':'basis','htmlLabels':true,'padding':14,'wrappingWidth':380,'nodeSpacing':40,'rankSpacing':55}}}%%
+flowchart LR
+    a(["<b>1. Host</b><br/>press Host online café"]):::game --> b["<b>2. Code</b><br/>the server gives you<br/>a code like <b>KQZR</b>"]:::server
+    b --> c(["<b>3. Join</b><br/>friends type the code<br/>and press Join with code"]):::game
+    c --> d["<b>4. Play together</b><br/>one café, one shared day"]:::good
+
+    classDef game fill:#ffd6e8,stroke:#ff5fa3,stroke-width:2px,color:#3a0f26
+    classDef server fill:#cdf4ff,stroke:#1fb5d6,stroke-width:2px,color:#06303b
+    classDef room fill:#e0f7ff,stroke:#1fb5d6,stroke-width:2px,stroke-dasharray:5 3,color:#06303b
+    classDef lib fill:#fff0c2,stroke:#f0a500,stroke-width:2px,color:#3d2a00
+    classDef infra fill:#e6dcff,stroke:#8b5cf6,stroke-width:2px,color:#20114d
+    classDef good fill:#d5f5e3,stroke:#2ecc71,stroke-width:2px,color:#0b3a1f
+    classDef bad fill:#ffe0e0,stroke:#ef4444,stroke-width:2px,color:#4a0d0d
+    classDef decision fill:#ffffff,stroke:#6b6f8d,stroke-width:2px,color:#1b1730
+```
+
 ## Requirements
 
 | Tool | Version | Notes |
@@ -108,7 +153,8 @@ F3 crash router · F4 make a customer order now · F5 end the day. All café eve
 - The server plays the same level as the game, loaded from `server/MaidInLAN.Server/level.json`. **After
   changing the level in Godot, export it again** (`godot --headless --path maid-in-lan res://scenes/dev/ExportLevel.tscn`,
   it prints `LEVEL OK`) and commit the file, or building online is rejected.
-- `server/LoadTest` plays many bots at once to check the server (see its README).
+- `server/LoadTest` plays many bots at once to check the server (see its [README](server/LoadTest/README.md),
+  results on the real server in the [load-test chart](docs/presentation/out/05-load-test.svg)).
 - A café closes 3 minutes after the last player leaves. **Online progress is not saved.**
 - Not working online yet: a player who doesn't press ready blocks everybody; debug keys. Details and the plan: [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md).
 
@@ -151,4 +197,6 @@ docs/                        Architecture, server plan, assets/licences, next st
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together (game, rules, server)
 - [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md): the multiplayer guide, milestones and what is done
 - [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): known limitations and tasks you can each pick up
+- [docs/presentation/](docs/presentation/README.md): all diagrams as pictures for slides (big picture, one action,
+  rooms and join codes, deployment pipeline, load test) and how to change them
 - [docs/ASSETS.md](docs/ASSETS.md): where every asset comes from and its licence
