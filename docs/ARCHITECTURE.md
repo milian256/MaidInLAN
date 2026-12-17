@@ -116,12 +116,12 @@ on every push to `main` that touches the server or `shared/`.
 | Which order a player carries | `PlayerState.CarriedOrderId` | Server (prevents two players taking the same order) |
 | Player id | `GameManager.LocalPlayerId = 1` | `JoinResult.PlayerId` from `CreateRoom` / `JoinRoom` |
 | Player movement & collision | Client only | Client; position sent with `ReportPosition` ~15×/s and drawn by the others |
-| Stamina & sprinting | `StaminaRules` via `UpdateMovement`, run by the client | Not yet: `UpdateMovement` is not sent, so nobody can sprint online |
+| Stamina & sprinting | `StaminaRules` via `UpdateMovement`, run by the client | Server: the client sends `SetMovement` when the keys change, the server applies `StaminaRules` every tick |
 | Bubbles, prompts, HUD, effects | Client | Client (unchanged) |
 | Day progression, goals, prestige, XP & skill points | `LocalCafeSession` + rule files | Server |
 | AI employees (decisions, movement, work) | `StaffAi` inside `LocalCafeSession` | Server runs `StaffAi`; clients only draw `StaffState.Position` |
 | Hiring, firing, wages | `HireStaff` / `FireStaff` commands, wages at day end | Server |
-| Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Not yet: the server uses 6 placeholder PCs and no layout (staff stand still). Planned: `level.json` (M0-6) |
-| Buildings, upgrades, furniture (`CafeState.Slots`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` commands | Server (validates money); mostly rejected until the real level is loaded |
+| Café layout & walking grid | Built from the Godot level (`CafeWorld.BuildLayout`) | Server loads `level.json`, exported from the level by `scenes/dev/ExportLevel.tscn` (`Core/LevelData.cs`) |
+| Buildings, upgrades, furniture (`CafeState.Slots`) | `BuyPc` / `UpgradeSlot` / `BuyDecor` commands | Server (validates money), same slots as the game thanks to `level.json` |
 | Save game | `SaveData` → JSON file `user://savegame.json` (`Game/SaveSystem.cs`), written at the end of each day | Not saved yet; the café is gone when it closes |
 | Debug keys (`Debug*` methods) | `LocalCafeSession` only | Not available |

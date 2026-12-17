@@ -10,13 +10,13 @@
 
 | Milestone | Status | Left to do |
 |---|---|---|
-| **M0** Prepare | Mostly done | M0-3 `[JsonIgnore]` + JSON round-trip test; **M0-6 level export** (the server still invents 6 PCs, so building online is mostly rejected and staff stand still) |
+| **M0** Prepare | Done (PR #9 added the level export) | M0-3 `[JsonIgnore]` + JSON round-trip test |
 | **M1** Server | Done | The bot test (M1-4) was never written |
 | **M2** One client | Done | - |
 | **Rooms** | Done (PR #7) | Limit per IP address |
 | **M3** Two players | Mostly done | Token identity (M3-1), position sanity checks (M3-2), real interpolation for players and staff (M3-3) |
-| **M4** Day flow | Started | Real ready-check (today the first player to press *Next shift* starts the day), saves per café, "waiting for" screen. Done: carried orders return to the counter on disconnect |
-| **M5** Internet | Mostly done | Runs as a Docker container behind Caddy with HTTPS (`ServerAddress` in `TitleScreen.cs`). Left: rate limit, server-timed repairs, distance checks, sprinting online |
+| **M4** Day flow | Mostly done | Lobby for the first day (it starts as soon as the café opens), saves per café, AFK players. Done (PR #9): everyone-ready check with "2/3 ready" on the end-of-day screen; carried orders return to the counter on disconnect |
+| **M5** Internet | Mostly done | Runs as a Docker container behind Caddy with HTTPS (`ServerAddress` in `TitleScreen.cs`). Left: rate limit, server-timed repairs, distance checks, and the lag with 20 players found by the load test (`server/LoadTest`) |
 
 ## Contents
 
@@ -488,7 +488,9 @@ player id**, and every rejection message is hard-coded to player 1 (`Reject(1, .
 
 ### M0-6 Export the level to JSON (client person; the hardest ticket of M0)
 
-> **Open, and now the most important missing piece:** until it is done, `CafeRoom` invents slots `pc1`…`pc6` and has no `Layout`.
+> **Done** (PR #9): `scenes/dev/ExportLevel.tscn` writes `server/MaidInLAN.Server/level.json`, which every
+> `CafeRoom` loads (`Core/LevelData.cs`). The walkable floor is measured with every spot built, so the server never
+> rebuilds it. How to re-export: `SERVER_CHANGES_FOR_CLIENT.md`, last section.
 
 *Why:* the server has no Godot, so it cannot read `Cafe.tscn`. But the rules need to know which PC spots
 exist (`SlotInfo`) and where staff can walk (`CafeLayout`, `NavGrid`). Today `GameManager._Ready` and
@@ -737,7 +739,9 @@ Rules (change them if you like, but write the final rules here):
 
 ### M4-1 Server
 
-> **Temporary rule in place:** `SetReady(true)` from *any* player starts the next day (`CafeHub.SetReady`); the client's *Next shift* button sends it. The everyone-ready check is open.
+> **Done** (PR #9): `PlayerState.IsReady`; `CafeRoom.Tick` starts the day when every human in the café is ready
+> (staff don't count, a player who leaves no longer blocks). Open: the **first** day still starts when the café is
+> created, and nobody can be skipped if they never press ready.
 
 - Add `SetReady` to the interface and the simulation; the server calls `StartShift` itself.
 - The first day starts when the first player joins and is ready (or define a lobby rule; see open questions).
@@ -765,7 +769,8 @@ Rules (change them if you like, but write the final rules here):
 
 ### M4-4 Client screens
 
-> **Partly done:** the HUD shows the café code, and a lost connection shows a message. "Waiting for…" needs the ready-check.
+> **Mostly done:** the HUD shows the café code, a lost connection shows a message, and the end-of-day screen shows
+> "2/3 ready" / "Waiting for the others…". It shows numbers, not names.
 
 Show "Waiting for: Anna, Ben" on the summary screen, who is online, and a clear message when you are
 disconnected.
@@ -860,15 +865,16 @@ What is implemented (hub at `/cafe`, `CafeHub.cs` / `ServerCafeSession.cs`):
 | server → client | `JoinResult { Ok, Error, Code, PlayerId }` | The reply to the two calls above |
 | client → server | `TakeOrder(customerId)`, `PickUpOrder()`, `ServeOrder(customerId)`, `RepairEquipment(equipmentId)`, `SpendSkillPoint(skill)`, `HireStaff(candidateId)`, `FireStaff(staffId)`, `BuyPc(slotId)`, `UpgradeSlot(slotId)`, `BuyDecor(slotId, item)`, `SetReady(ready)` | **No `playerId` argument**: the server uses the one tied to the connection |
 | client → server | `ReportPosition(x, y)` | About 15 per second |
+| client → server | `SetMovement(isMoving, wantsToSprint)` | Only when the keys change; the server owns the stamina |
 | server → client | `Event` (`CafeEvent`) | Every event of a tick, in order, **before** that tick's snapshot. The client holds events until the next snapshot. |
 | server → client | `Snapshot` (`CafeState`) | 10 per second (every 3rd tick), the whole state |
 
-Planned but not built: a `ProtocolVersion` check ("update your game"), a join token (M3-1), sending
-`IsMoving` / `WantsToSprint` with the position so sprinting works online.
+`SetReady(true)` means "ready for the next day"; `SetReady(false)` takes it back. Planned but not built: a
+`ProtocolVersion` check ("update your game") and a join token (M3-1).
 
 ### 12.2 Things in the current code that matter
 
-1. **The server cannot read the level** → M0-6 (still open).
+1. ~~**The server cannot read the level**~~ → `level.json` since PR #9. Export it again after changing the level.
 2. **Commands carry a player id** → the network layer must overwrite it with the connection's id.
 3. ~~**Five commands have no player id**~~ → fixed in M0-5.
 4. ~~**`PlayerState` has no position**~~ → added in M0-4 (no facing; not needed so far).
@@ -899,11 +905,11 @@ Planned but not built: a `ProtocolVersion` check ("update your game"), a join to
 
 | Kind | Tool | What it covers |
 |---|---|---|
-| **Unit tests** | xUnit, `dotnet test` | Rooms (`RoomTests`) and building (`BuildingTests`) today; later more rules, JSON round trip, level loader |
+| **Unit tests** | xUnit, `dotnet test` | Rooms, building, level loading and playing a room (`RoomTests`, `BuildingTests`, `LevelAndRoomPlayTests`); later more rules and a JSON round trip |
 | **Bot test** | xUnit | The simulation plays a day by using commands, fast |
 | **Smoke test** | existing `SmokeTest.tscn` | The Godot side with the local session |
 | **Manual two-window test** | Godot "Customize Run Instances" | Real play, positions, conflicts |
-| **Dedicated bot client** | `server/TestClient` (creates or joins a café, prints events) | Grow it into bots that play, to test the server under load |
+| **Bot clients** | `server/TestClient` (one player by hand), `server/LoadTest` (many bots that play, with PASSED/FAILED) | The server under load, over the real network |
 
 Write a test whenever you fix a bug. A bug that was fixed once and has a test does not come back unnoticed.
 

@@ -3,8 +3,8 @@
 > **Status: done.** All three changes below are in the server (`RoomService.cs` sends `"Event"` before the
 > snapshot; `CafeHub.cs` has the commands and `SetReady`). This file is kept as a record. The code
 > snippets refer to `CafeService.cs`, which was later replaced by `CafeRoom` / `RoomService` for rooms.
-> The "known gaps" at the end are tracked in [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md#progress); the
-> third one is fixed (a leaving player's order goes back to the counter).
+> The last section says how the old "known gaps" were solved (real level, sprinting, ready check) and how
+> to **export the level again**. What is still open: [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md#progress).
 >
 > **From:** the client side (branch `m2-server-session`)
 > **For:** the server person
