@@ -57,7 +57,7 @@ Each task mostly touches one area, so you can work in parallel without merge con
 9. *Settings menu:* window scale and key rebinding (volume sliders already exist on the title and pause screens).
 
 **Server / multiplayer (see the [progress table](MULTIPLAYER_PLAN.md#progress))**
-10. *Load test on the server machine:* find out whether the lag with 20 players comes from the server
+10. *Load test on the server machine* (milian256 is on it): find out whether the lag with 20 players comes from the server
     (`server/LoadTest`, PR #10).
 11. *Saves for online cafés* and *join tokens* so players keep their XP (M3-1, M4-3).
 12. *AFK players:* a timeout or a way to start the day without someone who never presses ready.
