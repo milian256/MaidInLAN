@@ -937,7 +937,7 @@ What is implemented (hub at `/cafe`, `CafeHub.cs` / `ServerCafeSession.cs`):
 | **Bot test** | xUnit | The simulation plays a day by using commands, fast |
 | **Smoke test** | existing `SmokeTest.tscn` | The Godot side with the local session |
 | **Manual two-window test** | Godot "Customize Run Instances" | Real play, positions, conflicts |
-| **Bot clients** | `server/TestClient` (one player by hand), `server/LoadTest` (many bots that play, with PASSED/FAILED) | The server under load, over the real network |
+| **Bot clients** | `server/TestClient` (one player by hand), `server/LoadTest` (many bots that play, with PASSED/FAILED; [results on the real server](../server/LoadTest/README.md#results-on-the-real-server-december-2026)) | The server under load, over the real network |
 
 Write a test whenever you fix a bug. A bug that was fixed once and has a test does not come back unnoticed.
 
