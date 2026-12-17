@@ -5,6 +5,7 @@
     </Project>
   </Folder>
   <Folder Name="/server/">
+    <Project Path="server/LoadTest/LoadTest.csproj" />
     <Project Path="server/MaidInLAN.Server/MaidInLAN.Server.csproj" />
     <Project Path="server/TestClient/TestClient.csproj" />
   </Folder>
