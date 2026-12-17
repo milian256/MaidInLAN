@@ -20,6 +20,29 @@ the finished picture at once. Keep one idea per slide.
 `plan-*.mmd` are the (more technical) versions used in `docs/MULTIPLAYER_PLAN.md`, and `readme-*.mmd` the ones
 in the README. The ready check (`plan-10.1-ready-check`) is a good extra slide for questions.
 
+## The diagrams
+
+### 1. What did we build?
+![Big picture: game clients, server with separate cafés, shared rules library](out/01-big-picture.svg)
+
+### 2. How does one action travel?
+![One action from a key press to every player's screen](out/02-one-action.svg)
+
+### 3. How do you join a friend?
+![Hosting, joining with a code and closing a café](out/03-rooms.svg)
+
+### 4. How does it get online?
+![From pull request to the live server](out/04-pipeline.svg)
+
+### 5. Does it hold up?
+![Load test on the live server](out/05-load-test.svg)
+
+### Extra: how the game is built (also in [ARCHITECTURE.md](../ARCHITECTURE.md))
+![The game client, the ICafeSession boundary and its two implementations](out/architecture-client.svg)
+
+### Extra: the next-day ready check (also in [MULTIPLAYER_PLAN.md](../MULTIPLAYER_PLAN.md#101-the-ready-check))
+![Ready check: waiting for the others before the next day starts](out/plan-10.1-ready-check.svg)
+
 ## Change a diagram and render it again
 
 Edit the file in `src/`, preview it by pasting it into <https://mermaid.live>, then render with Docker

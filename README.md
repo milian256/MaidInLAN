@@ -145,7 +145,8 @@ F3 crash router · F4 make a customer order now · F5 end the day. All café eve
 - The server plays the same level as the game, loaded from `server/MaidInLAN.Server/level.json`. **After
   changing the level in Godot, export it again** (`godot --headless --path maid-in-lan res://scenes/dev/ExportLevel.tscn`,
   it prints `LEVEL OK`) and commit the file, or building online is rejected.
-- `server/LoadTest` plays many bots at once to check the server (see its README).
+- `server/LoadTest` plays many bots at once to check the server (see its [README](server/LoadTest/README.md),
+  results on the real server in the [load-test chart](docs/presentation/out/05-load-test.svg)).
 - A café closes 3 minutes after the last player leaves. **Online progress is not saved.**
 - Not working online yet: the first day starts as soon as the host opens the café (no lobby); a player who
   doesn't press *Next day* blocks everybody; debug keys. Details and the plan: [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md).
@@ -189,4 +190,6 @@ docs/                        Architecture, server plan, assets/licences, next st
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together (game, rules, server)
 - [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md): the multiplayer guide, milestones and what is done
 - [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): known limitations and tasks you can each pick up
+- [docs/presentation/](docs/presentation/README.md): all diagrams as pictures for slides (big picture, one action,
+  rooms and join codes, deployment pipeline, load test) and how to change them
 - [docs/ASSETS.md](docs/ASSETS.md): where every asset comes from and its licence
