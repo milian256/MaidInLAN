@@ -1,0 +1,171 @@
+{
+  "Slots": [
+    {
+      "Id": "pc1",
+      "DisplayName": "PC 1",
+      "Kind": "PcStation",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "pc2",
+      "DisplayName": "PC 2",
+      "Kind": "PcStation",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "pc3",
+      "DisplayName": "PC 3",
+      "Kind": "PcStation",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "pc4",
+      "DisplayName": "PC 4",
+      "Kind": "PcStation",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "pc5",
+      "DisplayName": "PC 5",
+      "Kind": "PcStation",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "pc6",
+      "DisplayName": "PC 6",
+      "Kind": "PcStation",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "pc7",
+      "DisplayName": "PC 7",
+      "Kind": "PcStation",
+      "StartLevel": 0,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "pc8",
+      "DisplayName": "PC 8",
+      "Kind": "PcStation",
+      "StartLevel": 0,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "lounge1",
+      "DisplayName": "Lounge 1",
+      "Kind": "Decor",
+      "StartLevel": 1,
+      "StartDecor": "Beanbag"
+    },
+    {
+      "Id": "lounge2",
+      "DisplayName": "Lounge 2",
+      "Kind": "Decor",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "lounge3",
+      "DisplayName": "Lounge 3",
+      "Kind": "Decor",
+      "StartLevel": 1,
+      "StartDecor": "Plant"
+    },
+    {
+      "Id": "lounge4",
+      "DisplayName": "Lounge 4",
+      "Kind": "Decor",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "lounge5",
+      "DisplayName": "Lounge 5",
+      "Kind": "Decor",
+      "StartLevel": 1,
+      "StartDecor": "None"
+    },
+    {
+      "Id": "corner",
+      "DisplayName": "Corner",
+      "Kind": "Decor",
+      "StartLevel": 1,
+      "StartDecor": "Plant"
+    }
+  ],
+  "GridWidth": 14,
+  "GridHeight": 8,
+  "CellSize": 32,
+  "BlockedRows": [
+    "########..####",
+    "########......",
+    "..............",
+    "..............",
+    "########..#.#.",
+    "########...#..",
+    ".............#",
+    "#.........#.#."
+  ],
+  "Door": {
+    "X": 288,
+    "Y": 8
+  },
+  "CounterPoint": {
+    "X": 400,
+    "Y": 50
+  },
+  "ServicePoints": {
+    "pc1": {
+      "X": 32,
+      "Y": 80
+    },
+    "pc2": {
+      "X": 96,
+      "Y": 80
+    },
+    "pc3": {
+      "X": 160,
+      "Y": 80
+    },
+    "pc4": {
+      "X": 32,
+      "Y": 208
+    },
+    "pc5": {
+      "X": 96,
+      "Y": 208
+    },
+    "pc6": {
+      "X": 160,
+      "Y": 208
+    },
+    "pc7": {
+      "X": 224,
+      "Y": 80
+    },
+    "pc8": {
+      "X": 224,
+      "Y": 208
+    },
+    "network": {
+      "X": 432,
+      "Y": 50
+    }
+  },
+  "IdlePoints": {
+    "Server": {
+      "X": 368,
+      "Y": 84
+    },
+    "Technician": {
+      "X": 432,
+      "Y": 84
+    }
+  }
+}

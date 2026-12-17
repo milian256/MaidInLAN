@@ -145,15 +145,22 @@ The very first day is still started by the server itself at startup, as today.
 
 ---
 
-## Known gaps (not needed right now, but good to know)
+## Status: all of the above is done, and so are the old "known gaps"
 
-- **Slot ids don't match the level yet.** The server invents `pc1` … `pc6`; the game's level has its
-  own slots (more PC spots, the counter, the router, decor spots). So `BuyPc`, `UpgradeSlot` and
-  `BuyDecor` will mostly be rejected as unknown slots until the server loads the real level (M0-6,
-  `level.json`).
-- **Sprinting / stamina** is not sent. The client's `UpdateMovement` does nothing on a server, so
-  players can't sprint in multiplayer. Planned: send `IsMoving` / `WantsToSprint` together with
-  `ReportPosition` (protocol table in `MULTIPLAYER_PLAN.md` 12.1).
-- **Leaving:** when a player goes back to the title screen, the client now closes its connection, so
-  `OnDisconnectedAsync` runs and removes the player. Their carried order is not yet returned to the
-  counter (M4-2).
+- **The real level (M0-6):** the server loads `server/MaidInLAN.Server/level.json`: the slots of the game
+  (`pc1`…`pc8`, lounge spots) and the walkable floor, so building and hired staff work like in single player.
+  After you change the level in Godot (move furniture, add a PC spot, change a service point), export it again and commit the file:
+
+  ```bash
+  godot --headless --path maid-in-lan res://scenes/dev/ExportLevel.tscn
+  ```
+
+  It prints `LEVEL OK` when the door, counter and every PC can be reached. The floor is measured with every
+  spot built, so staff never walk through furniture that is built later. If the server and the game have different
+  levels, the slot ids no longer match and building is rejected.
+- **Sprinting:** the game sends `SetMovement(isMoving, wantsToSprint)` when the keys change; the server owns the stamina.
+  Because the speed comes from the snapshot (10 per second), sprint starts and stops a fraction of a second late online.
+- **Ready check:** a new day starts when every human player is ready (`SetReady`). Hired staff do not count.
+  A player who leaves no longer blocks the others. Nobody can be kicked yet, so an AFK player blocks the day.
+- **Leaving:** when a player goes back to the title screen, the client closes its connection and the server removes
+  the player; a carried order returns to the counter.

@@ -16,6 +16,7 @@ public class CafeRoom
     private readonly ConcurrentQueue<Action<ICafeSession>> _commands = new();
     private readonly List<CafeEvent> _events = new();
     private readonly Dictionary<string, int> _players = new(); // connection id -> player id
+    private readonly Dictionary<int, (bool IsMoving, bool WantsToSprint)> _input = new(); // only used on the tick thread
     private readonly object _lock = new();
     private int _lastPlayerId;
     private bool _closed;
@@ -24,15 +25,13 @@ public class CafeRoom
 
     public string Code { get; }
 
-    public CafeRoom(string code, DateTime now)
+    public CafeRoom(string code, LevelData level, DateTime now)
     {
         Code = code;
         _emptySince = now;
 
-        // Same six PCs as before. Later: the real level (M0-6).
-        var slots = new List<SlotInfo>();
-        for (int i = 1; i <= 6; i++) slots.Add(new SlotInfo($"pc{i}", $"PC {i}", SlotKind.PcStation));
-        _session = new LocalCafeSession(slots);
+        // The real level: the same places and walkable floor as in the game (exported to level.json).
+        _session = new LocalCafeSession(level.Slots) { Layout = level.ToLayout() };
         _session.EventRaised += e => _events.Add(e);
         _session.StartShift();
     }
@@ -65,8 +64,15 @@ public class CafeRoom
             if (!_players.Remove(connectionId, out id)) return;
             if (_players.Count == 0) _emptySince = now;
         }
-        Enqueue(session => ((LocalCafeSession)session).RemovePlayer(id));
+        Enqueue(session =>
+        {
+            ((LocalCafeSession)session).RemovePlayer(id);
+            _input.Remove(id);
+        });
     }
+
+    /// <summary>What the player's keys say right now (walking? holding sprint?). Call it from a command, i.e. on the tick thread.</summary>
+    public void SetInput(int playerId, bool isMoving, bool wantsToSprint) => _input[playerId] = (isMoving, wantsToSprint);
 
     /// <summary>Puts a command into the mailbox. It runs on the next tick.</summary>
     public void Enqueue(Action<ICafeSession> command) => _commands.Enqueue(command);
@@ -78,7 +84,25 @@ public class CafeRoom
     public (List<CafeEvent> Events, bool SnapshotDue) Tick()
     {
         while (_commands.TryDequeue(out var command)) command(_session);
+
+        // The server owns stamina: it applies every player's last known keys, once per tick.
+        if (_session.State.Phase == ShiftPhase.Running)
+        {
+            foreach (var player in _session.State.Players.Where(IsHuman))
+            {
+                _input.TryGetValue(player.Id, out var keys);
+                _session.UpdateMovement(player.Id, keys.IsMoving, keys.WantsToSprint, 1.0 / 30);
+            }
+        }
+
         _session.Update(1.0 / 30);
+
+        // Between days: the next day starts when every player in the café is ready.
+        if (_session.State.Phase == ShiftPhase.Ended)
+        {
+            var players = _session.State.Players.Where(IsHuman).ToList();
+            if (players.Count > 0 && players.All(p => p.IsReady)) _session.StartShift();
+        }
 
         var events = new List<CafeEvent>(_events);
         _events.Clear();
@@ -88,6 +112,9 @@ public class CafeRoom
     }
 
     public CafeState State => _session.State;
+
+    /// <summary>Hired staff are also in State.Players (with numbers from 100 up); only humans count for ready and stamina.</summary>
+    private static bool IsHuman(PlayerState player) => player.Id < StaffRules.FirstStaffActorId;
 
     /// <summary>Closes the room if nobody has been in it for <paramref name="wait"/>. True = it is closed now.</summary>
     public bool TryCloseIfEmpty(DateTime now, TimeSpan wait)

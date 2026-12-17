@@ -55,14 +55,7 @@ public partial class GameManager : Node
 
 	public override void _Ready()
 	{
-		// Children's _Ready runs before ours, so every station and slot has already joined its group.
-		// The level decides which places exist; the rules (and the save) decide what is built there.
-		var slots = new List<SlotInfo>();
-		foreach (var station in GetTree().GetNodesInGroup(ComputerStation.Group).OfType<ComputerStation>()
-					 .OrderBy(s => s.StationId.Length).ThenBy(s => s.StationId)) // pc2 before pc10
-			slots.Add(new SlotInfo(station.StationId, station.DisplayName, SlotKind.PcStation, station.BuiltAtStart ? 1 : 0));
-		foreach (var decor in GetTree().GetNodesInGroup(DecorSlot.Group).OfType<DecorSlot>())
-			slots.Add(new SlotInfo(decor.SlotId, decor.DisplayName, SlotKind.Decor, 1, decor.StartItem));
+		var slots = CollectSlots();
 
 		_cafe = GetNode<CafeWorld>("Cafe");
 		Session = ServerSession ?? new LocalCafeSession(slots, Rules, RandomSeed == 0 ? null : RandomSeed, SaveToLoad);
@@ -93,6 +86,44 @@ public partial class GameManager : Node
 		SaveProgress(); // skill points, staff and buildings may have changed on the summary screens
 		RefreshLayout(); // new PCs and furniture change where people can walk
 		Session.StartShift();
+	}
+
+	/// <summary>
+	/// The level decides which places exist; the rules (and the save) decide what is built there.
+	/// Children's _Ready runs before ours, so every station and slot has already joined its group.
+	/// </summary>
+	private List<SlotInfo> CollectSlots()
+	{
+		var slots = new List<SlotInfo>();
+		foreach (var station in GetTree().GetNodesInGroup(ComputerStation.Group).OfType<ComputerStation>()
+					 .OrderBy(s => s.StationId.Length).ThenBy(s => s.StationId)) // pc2 before pc10
+			slots.Add(new SlotInfo(station.StationId, station.DisplayName, SlotKind.PcStation, station.BuiltAtStart ? 1 : 0));
+		foreach (var decor in GetTree().GetNodesInGroup(DecorSlot.Group).OfType<DecorSlot>())
+			slots.Add(new SlotInfo(decor.SlotId, decor.DisplayName, SlotKind.Decor, 1, decor.StartItem));
+		return slots;
+	}
+
+	/// <summary>
+	/// The level as data for the server (dev tool, see scripts/Dev/LevelExporter.cs).
+	/// The walkable floor is measured with EVERYTHING built (every PC, widest furniture in every lounge spot):
+	/// the server never has to update it when someone builds, staff just never walk through future furniture.
+	/// </summary>
+	public LevelData ExportLevel()
+	{
+		var slots = CollectSlots();
+
+		var everythingBuilt = new CafeState();
+		foreach (var slot in slots)
+			everythingBuilt.Slots.Add(new SlotState
+			{
+				Id = slot.Id, DisplayName = slot.DisplayName, Kind = slot.Kind, Level = 1,
+				Decor = slot.Kind == SlotKind.Decor ? DecorItem.VendingMachine : DecorItem.None,
+			});
+		_cafe.ApplyBuildState(everythingBuilt);
+		var layout = _cafe.BuildLayout();
+		_cafe.ApplyBuildState(Session.State); // put the level back as it was
+
+		return LevelData.From(slots, layout);
 	}
 
 	/// <summary>Makes the level match what is built, then tells the rules where everything is (for the AI).</summary>

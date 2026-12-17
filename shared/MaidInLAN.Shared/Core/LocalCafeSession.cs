@@ -121,6 +121,7 @@ public class LocalCafeSession : ICafeSession
             p.MaxStamina = ProgressionRules.MaxStamina(p);
             p.Stamina = p.MaxStamina;
             p.IsSprinting = p.IsExhausted = false;
+            p.IsReady = false;
         }
         foreach (var s in State.Staff)
         {
@@ -243,6 +244,14 @@ public class LocalCafeSession : ICafeSession
         var player = State.GetPlayer(playerId);
         if (player == null) return;
         StaminaRules.Apply(player, isMoving, wantsToSprint && IsRunning(), (float)delta, _rules);
+    }
+
+    /// <summary>Multiplayer: "I am ready for the next day." Only counts between days. (The room decides when all are ready.)</summary>
+    public void SetReady(int playerId, bool ready)
+    {
+        if (State.Phase != ShiftPhase.Ended) return;
+        var player = State.GetPlayer(playerId);
+        if (player != null) player.IsReady = ready;
     }
 
     public void AddPlayer(int id)

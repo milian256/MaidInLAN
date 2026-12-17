@@ -122,8 +122,15 @@ public class ServerCafeSession : ICafeSession
         if (++_frames % 4 == 0) Send("ReportPosition", position.X, position.Y);
     }
 
-    // Stamina/sprinting is not sent to the server yet (needs a server change, see the notes file).
-    public void UpdateMovement(int playerId, bool isMoving, bool wantsToSprint, double delta) { }
+    // The server works out stamina, so we only tell it what the keys say - and only when that changes.
+    private bool _sentMoving, _sentSprint;
+    public void UpdateMovement(int playerId, bool isMoving, bool wantsToSprint, double delta)
+    {
+        if (isMoving == _sentMoving && wantsToSprint == _sentSprint) return;
+        _sentMoving = isMoving;
+        _sentSprint = wantsToSprint;
+        Send("SetMovement", isMoving, wantsToSprint);
+    }
 
     /// <summary>Sends a command without waiting for it. Problems are logged instead of crashing the game.</summary>
     private void Send(string method, params object[] args)

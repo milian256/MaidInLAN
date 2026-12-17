@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MaidInLAN.Core;
 
 /// <summary>All open cafés, found by their 4-letter code.</summary>
 public class RoomManager
@@ -11,10 +12,15 @@ public class RoomManager
 
     private readonly ConcurrentDictionary<string, CafeRoom> _rooms = new();
     private readonly object _createLock = new();
+    private readonly LevelData _level;
     private readonly Random _random;
 
-    public RoomManager() : this(Random.Shared) { }
-    public RoomManager(Random random) => _random = random;
+    public RoomManager(LevelData level) : this(level, Random.Shared) { }
+    public RoomManager(LevelData level, Random random)
+    {
+        _level = level;
+        _random = random;
+    }
 
     public IEnumerable<CafeRoom> Rooms => _rooms.Values;
     public int Count => _rooms.Count;
@@ -29,7 +35,7 @@ public class RoomManager
             string code;
             do code = NewCode(); while (_rooms.ContainsKey(code));
 
-            var room = new CafeRoom(code, now);
+            var room = new CafeRoom(code, _level, now);
             _rooms[code] = room;
             return room;
         }

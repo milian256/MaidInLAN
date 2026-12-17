@@ -9,6 +9,16 @@ string[] rest = args.Where(a => !a.StartsWith("http")).ToArray();
 var connection = new HubConnectionBuilder().WithUrl(url).Build();
 connection.On<CafeEvent>("Event", e => Console.WriteLine($"{e.Message} (customer {e.CustomerId})"));
 
+// Print when the phase or the ready count changes (snapshots come 10 times a second)
+string lastLine = "";
+connection.On<CafeState>("Snapshot", state =>
+{
+    var humans = state.Players.Where(p => p.Id < StaffRules.FirstStaffActorId).ToList();
+    string line = $"[day {state.Day}, {state.Phase}] ready {humans.Count(p => p.IsReady)}/{humans.Count}, staff {state.Staff.Count}";
+    if (line != lastLine) Console.WriteLine(line);
+    lastLine = line;
+});
+
 await connection.StartAsync();
 
 var result = rest.Length > 1 && rest[0] == "join"

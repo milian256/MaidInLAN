@@ -96,7 +96,9 @@ public class PlayerState
     
     /// <summary>Where the player's character is, in world pixels. Reported by the client every physics frame.</summary>
     public Point2 Position { get; set; }
-    
+
+    /// <summary>Multiplayer: this player pressed "Next day" and waits for the others. Reset when a day starts.</summary>
+    public bool IsReady { get; set; }
 }
 
 public class EquipmentState
