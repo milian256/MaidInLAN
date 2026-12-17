@@ -3,9 +3,9 @@
 | Asset | Source | Licence |
 |---|---|---|
 | `maid-in-lan/art/characters/employee.png`, `customers.png` | Layers of the [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator), recoloured and stacked by `tools/build_characters.py` | **OGA-BY 3.0 / CC0** - attribution required, all authors listed in [CREDITS.md](CREDITS.md) |
-| All other PNGs in `maid-in-lan/art/` (floors, walls, furniture, icons, bubble, markers, shadow) | Original, drawn by `tools/generate_art.py` for this project | Project's own |
+| All other PNGs in `maid-in-lan/art/` except the logo (floors, walls, furniture, icons, bubble, markers, shadow) | Original, drawn by `tools/generate_art.py` for this project | Project's own |
 | `maid-in-lan/fonts/Jersey10-Regular.ttf` | [Jersey 10](https://github.com/scfried/soft-type-jersey) via the [Google Fonts repository](https://github.com/google/fonts/tree/main/ofl/jersey10) | SIL Open Font License 1.1 (`fonts/Jersey10-OFL.txt`) |
-| `maid-in-lan/icon.svg` | Godot default project icon | MIT (Godot Engine) |
+| `maid-in-lan/icon.png`, `icon.ico`, `art/ui/logo.png`, `docs/logo.png` | Original logo (café cup with Wi-Fi steam), drawn by `tools/make_logo.py`; the name uses the Jersey 10 font above | Project's own |
 
 **Important for the LPC characters:** only layers offered under CC0 or OGA-BY are used (the builder
 refuses others), so the sprites need attribution but are *not* share-alike. If you add layers (e.g. a

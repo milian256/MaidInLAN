@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="MaidInLAN logo: a café cup with Wi-Fi steam" width="284">
+</p>
+
 # MaidInLAN
 
 A cozy, slightly chaotic **top-down (¾ view) LAN café management game** made with **Godot 4.7 (.NET) and C#**.
@@ -125,6 +129,7 @@ maid-in-lan/                 Godot project (open this folder in Godot)
   fonts/                     Jersey 10 pixel font (OFL)
   ui/theme.tres              Shared UI theme (font, panels, buttons, bars)
 tools/generate_art.py        Draws floors, walls, furniture, icons (Python + Pillow, optional)
+tools/make_logo.py           Draws the logo and the app icon (icon.png, icon.ico, art/ui/logo.png, docs/logo.png)
 tools/build_characters.py    Builds the character sheets from LPC layers (downloads them, recolours, credits)
 docs/                        Architecture, server plan, assets/licences, next steps
 ```

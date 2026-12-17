@@ -1,11 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/TitleScreen.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://art/characters/employee.png" id="2_employee"]
-
-[sub_resource type="AtlasTexture" id="maid"]
-atlas = ExtResource("2_employee")
-region = Rect2(0, 128, 64, 64)
+[ext_resource type="Texture2D" path="res://art/ui/logo.png" id="2_logo"]
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
@@ -37,22 +33,14 @@ grow_vertical = 2
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="Mascot" type="TextureRect" parent="Center/VBox"]
-custom_minimum_size = Vector2(64, 64)
+[node name="Logo" type="TextureRect" parent="Center/VBox"]
+custom_minimum_size = Vector2(142, 96)
 layout_mode = 2
 size_flags_horizontal = 4
-texture = SubResource("maid")
+tooltip_text = "MaidInLAN"
+texture = ExtResource("2_logo")
 expand_mode = 1
 stretch_mode = 5
-
-[node name="Title" type="Label" parent="Center/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.37, 0.64, 1)
-theme_override_colors/font_outline_color = Color(0.3, 0.9, 1, 1)
-theme_override_constants/outline_size = 2
-theme_override_font_sizes/font_size = 40
-text = "MaidInLAN"
-horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center/VBox"]
 layout_mode = 2
